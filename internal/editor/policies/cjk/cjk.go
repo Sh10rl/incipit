@@ -44,6 +44,9 @@ var Policy = policy.Define(ID, func(p *policy.P) {
 			Classes: []doc.OriginClass{doc.OriginTyping},
 		}).
 		Extent(policy.ChangedRanges).
+		// What spells structure still to come, as a list's "1." before CJK
+		// text, is its policy's text: "1。" is a marker no parser reads.
+		Spares(vocab.RoleSyntax).
 		Produces(textEdits...).
 		Do(func(c *policy.Ctx, site policy.Site) policy.Result {
 			return rewrite(c, site, opts)
@@ -67,7 +70,7 @@ func rewrite(c *policy.Ctx, site policy.Site, opts options) policy.Result {
 		return policy.Swallow
 	}
 	flat := in.Flat()
-	return policy.Do(vocab.RefineLines(c.Doc().Schema(), site.Slot, in, site.From, site.To, func(stretch vocab.Runes, at int) (vocab.Runes, bool) {
+	return policy.Do(vocab.RefineLines(c.Doc().Schema(), site.Slot, in, site.From, site.To, site.Spared, func(stretch vocab.Runes, at int) (vocab.Runes, bool) {
 		return refine(stretch, lineHasCJK(flat, at), opts)
 	})...)
 }

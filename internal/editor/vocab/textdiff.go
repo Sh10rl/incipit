@@ -2,6 +2,7 @@ package vocab
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -335,13 +336,14 @@ func LineAround(text string, from, to int) (int, int) {
 // text an edit wrote, through fn, one stretch at a time: a stretch is text
 // between line breaks, inline nodes and text s keeps as typed under a
 // literal mark (inline code), at slot offset at; text under a literal
-// mark is not rewritten. It returns the
+// mark, or in a spared span (another policy's syntax), is not rewritten.
+// It returns the
 // minimal edits of slot that turn each stretch into fn's result, but only
 // those the written text caused: a change fn would have made of the
 // stretch without it, as of a "---" standing on the line already, was
 // there before the edit and stays as it stands. The edits run last first,
 // so each applies to offsets the ones before it left alone.
-func RefineLines(s *doc.Schema, slot doc.SlotRef, in *doc.Inline, from, to int, fn func(stretch Runes, at int) (Runes, bool)) []Edit {
+func RefineLines(s *doc.Schema, slot doc.SlotRef, in *doc.Inline, from, to int, spared []Span, fn func(stretch Runes, at int) (Runes, bool)) []Edit {
 	written, writtenTo := from, to
 	from, to = LineAround(in.Flat(), from, to)
 	var changes []TextChange
@@ -396,6 +398,10 @@ func RefineLines(s *doc.Schema, slot doc.SlotRef, in *doc.Inline, from, to int, 
 		for off, r := range item.Text {
 			abs := at + off
 			if abs < from || abs >= to {
+				continue
+			}
+			if slices.ContainsFunc(spared, func(sp Span) bool { return sp.From <= abs && abs < sp.To }) {
+				flush()
 				continue
 			}
 			if r == '\n' || len(stretch) > 0 && abs != stretchTo {

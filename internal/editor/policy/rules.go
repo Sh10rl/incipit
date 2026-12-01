@@ -2,6 +2,7 @@ package policy
 
 import (
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/caelyreth/incipit/internal/editor/doc"
@@ -452,6 +453,9 @@ type Site struct {
 	Slot     doc.SlotRef
 	From, To int
 	Records  []doc.Record
+	// Spared is the text in or beside the site that the rewrite spares
+	// (RewriteRule.Spares), in slot offsets, to leave as it is.
+	Spared []vocab.Span
 }
 
 // RewriteFunc rewrites one site. It may iterate internally until its own
@@ -489,9 +493,10 @@ func (b *RewriteRule) Trigger(t Trigger) *RewriteRule { b.r.trigger = t; return 
 // Extent sets what the rewrite visits.
 func (b *RewriteRule) Extent(e Extent) *RewriteRule { b.r.extent = e; return b }
 
-// Spares leaves sites alone where a fact providing one of roles stands:
-// another policy's text, such as syntax still being typed, that the
-// rewrite must not change.
+// Spares leaves the text of facts providing one of roles alone: another
+// policy's text, such as syntax still being typed, that the rewrite must
+// not change. A site it covers is not rewritten; one it touches is, the
+// text listed in Site.Spared.
 func (b *RewriteRule) Spares(roles ...vocab.AnyRole) *RewriteRule {
 	for _, r := range roles {
 		b.r.spares = append(b.r.spares, r.RoleID())
@@ -536,16 +541,29 @@ func (w Rewriter) Trigger() Trigger           { return w.r.trigger }
 func (w Rewriter) Extent() Extent             { return w.r.extent }
 func (w Rewriter) Produces() []doc.RecordKind { return w.r.produces }
 
-// Run rewrites one site, unless what it spares stands there.
+// Run rewrites one site, unless what it spares covers it; what it spares
+// beside the site is listed in Site.Spared.
 func (w Rewriter) Run(c *Ctx, s Site) Result {
+	s.Spared = nil
 	for _, role := range w.r.spares {
 		for _, k := range c.prog.factKindsProviding(role) {
 			for _, f := range c.Facts(s.Slot, k) {
 				if f.Outer.From.At <= s.To && s.From <= f.Outer.To.At {
-					return Swallow
+					s.Spared = append(s.Spared, vocab.Span{Slot: s.Slot, From: f.Outer.From.At, To: f.Outer.To.At})
 				}
 			}
 		}
+	}
+	slices.SortFunc(s.Spared, func(a, b vocab.Span) int { return a.From - b.From })
+	reach := s.From
+	for _, sp := range s.Spared {
+		if sp.From > reach {
+			break
+		}
+		reach = max(reach, sp.To)
+	}
+	if len(s.Spared) > 0 && reach >= s.To {
+		return Swallow
 	}
 	return w.r.fn(c, s)
 }
