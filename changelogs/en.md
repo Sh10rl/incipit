@@ -1,3 +1,14 @@
+### 1.0.0-alpha.10
+
+Color schemes, an outline rail, code that knows its language, and steadier typing with input methods.
+
+- **Color schemes:** Pick separate color schemes for dark and light appearance in Settings, from fourteen built in, among them Nord, Catppuccin, Rosé Pine, Gruvbox and Everforest, or import your own theme file. Thanks to so1ve for building it.
+- **An outline rail:** Headings show as ticks along the page's margin, for jumping between sections. Thanks to so1ve.
+- **Code that knows its language:** A Code block with no language named is now highlighted in the language it looks like, which is shown as a hint after its opening backticks. Thanks to so1ve.
+- **Keys that follow your system:** Home, End and the word and line shortcuts now move and select the way your system's text fields do, on Windows and Linux as well as macOS. Thanks to so1ve.
+- **Input methods in a Code block's opening line:** Composing in the language name after its backticks shows the text where it goes, instead of on the next line. Wherever the caret stands among `**`, `~~`, list and heading markers, the text being composed appears where it will land.
+- **Lists from an input method:** `1.` followed at once by Chinese, Japanese or Korean text stays `1.` instead of becoming `1。`, and `1. `, `- `, `## ` or `> ` committed in one go makes the list, heading or quote, just as typing the space does. Thanks to nanami-0713 for the fix and RizzoTho for the report.
+
 ### 1.0.0-alpha.9
 
 Faster, wider code blocks.
