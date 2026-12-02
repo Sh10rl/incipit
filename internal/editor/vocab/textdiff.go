@@ -344,6 +344,12 @@ func LineAround(text string, from, to int) (int, int) {
 // there before the edit and stays as it stands. The edits run last first,
 // so each applies to offsets the ones before it left alone.
 func RefineLines(s *doc.Schema, slot doc.SlotRef, in *doc.Inline, from, to int, spared []Span, fn func(stretch Runes, at int) (Runes, bool)) []Edit {
+	return EditsOfChanges(slot, RefineChanges(s, slot, in, from, to, spared, fn))
+}
+
+// RefineChanges computes the forward-order minimal TextChanges that RefineLines
+// applies to slot.
+func RefineChanges(s *doc.Schema, slot doc.SlotRef, in *doc.Inline, from, to int, spared []Span, fn func(stretch Runes, at int) (Runes, bool)) []TextChange {
 	written, writtenTo := from, to
 	from, to = LineAround(in.Flat(), from, to)
 	var changes []TextChange
@@ -420,12 +426,44 @@ func RefineLines(s *doc.Schema, slot doc.SlotRef, in *doc.Inline, from, to int, 
 		return true
 	})
 	flush()
+	return changes
+}
+
+// EditsOfChanges turns forward-order TextChanges into reverse-order Edits for slot.
+func EditsOfChanges(slot doc.SlotRef, changes []TextChange) []Edit {
 	edits := make([]Edit, 0, len(changes))
 	for i := len(changes) - 1; i >= 0; i-- {
 		c := changes[i]
 		edits = append(edits, Ops(doc.EditText{At: slot, From: c.From, To: c.To, Items: c.Items}))
 	}
 	return edits
+}
+
+// MapOffsetThroughChanges maps a slot byte offset across forward-order changes.
+// When keepBeforeAt is true, an insertion or replacement starting right at offset
+// stays ahead of the mapped offset so an active typing caret is not pulled past
+// auto-inserted spacing or delimiters.
+func MapOffsetThroughChanges(offset int, changes []TextChange, keepBeforeAt bool) int {
+	delta := 0
+	for _, c := range changes {
+		oldLen := c.To - c.From
+		newLen := itemsLen(c.Items)
+		switch {
+		case c.From == c.To && c.From == offset:
+			if !keepBeforeAt {
+				delta += newLen
+			}
+		case c.To <= offset:
+			delta += newLen - oldLen
+		case c.From >= offset:
+			if !keepBeforeAt && c.From == offset {
+				delta += newLen
+			}
+		default:
+			delta += (c.From + newLen) - offset
+		}
+	}
+	return offset + delta
 }
 
 // changeKey tells one change from another: where it stands and what it

@@ -106,8 +106,21 @@ func TestTypedApostrophesAndQuotePlacement(t *testing.T) {
 
 func TestPunctuationSpacing(t *testing.T) {
 	h := newHarness(t, nil)
-	h.typeText("hello ,world")
+	h.typeText("hello,world")
 	h.want("hello, world")
+
+	// Typing or inserting space before English punctuation is preserved (#22).
+	h = newHarness(t, nil)
+	h.typeText("hello .")
+	h.want("hello .")
+
+	for _, ch := range []string{",", ".", ";", ":", "!", "?"} {
+		h = newHarness(t, nil)
+		h.typeText("hello" + ch)
+		h.do(vocab.Input{Intent: vocab.Move{Unit: vocab.ByGrapheme, Dir: vocab.Backward}})
+		h.typeText(" ")
+		h.want("hello " + ch)
+	}
 }
 
 // Spacing emits only the inserted space.

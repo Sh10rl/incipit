@@ -163,40 +163,23 @@ func isOpener(r rune) bool {
 	return strings.ContainsRune("([{“‘«「『（【《〈〔［｛", r)
 }
 
-// spacePunctuation removes horizontal space before terminal punctuation
-// and supplies one after a comma, semicolon or colon when a Latin letter
-// follows immediately. Decimals, times and URL syntax therefore keep their
-// own spacing.
+// spacePunctuation supplies one space after a comma, semicolon or colon when a
+// Latin letter follows immediately. Explicit spaces before punctuation, decimals,
+// times, CJK punctuation boundaries, and URL syntax are left intact.
 func spacePunctuation(cells vocab.Runes) vocab.Runes {
-	trimmed := make(vocab.Runes, 0, len(cells))
-	for i := 0; i < len(cells); {
-		if cells[i].R != ' ' && cells[i].R != '\t' {
-			trimmed = append(trimmed, cells[i])
-			i++
-			continue
-		}
-		j := i + 1
-		for j < len(cells) && (cells[j].R == ' ' || cells[j].R == '\t') {
-			j++
-		}
-		if j < len(cells) && strings.ContainsRune(",.;:!?", cells[j].R) {
-			i = j
-			continue
-		}
-		trimmed = append(trimmed, cells[i:j]...)
-		i = j
-	}
-
-	out := make(vocab.Runes, 0, len(trimmed)+4)
-	for i, cell := range trimmed {
+	out := make(vocab.Runes, 0, len(cells)+4)
+	for i, cell := range cells {
 		out = append(out, cell)
 		if cell.R != ',' && cell.R != ';' && cell.R != ':' {
 			continue
 		}
-		if i+1 == len(trimmed) || unicode.IsSpace(trimmed[i+1].R) {
+		if i > 0 && vocab.IsCJK(cells[i-1].R) {
 			continue
 		}
-		if isLatinLetter(trimmed[i+1].R) {
+		if i+1 == len(cells) || unicode.IsSpace(cells[i+1].R) {
+			continue
+		}
+		if isLatinLetter(cells[i+1].R) {
 			out = append(out, vocab.StyledRune{R: ' ', Marks: cell.Marks})
 		}
 	}

@@ -194,8 +194,31 @@ func TestRewritePulsesCoverOnlyChangedText(t *testing.T) {
 
 // A deletion-only rewrite pulses the grapheme beside the removed gap.
 func TestDeletionPulseHasAVisibleNeighbor(t *testing.T) {
-	p := open(t)
-	p.typeText("hello ,")
+	del := policy.Define("test-deletion-rewrite", func(p *policy.P) {
+		p.Rewrite("drop-trailing-space", policy.PhaseCharacters).
+			Trigger(policy.Trigger{Kinds: []doc.RecordKind{doc.RecordTextInserted}}).
+			Extent(policy.ChangedRanges).
+			Produces(doc.RecordTextDeleted).
+			Do(func(c *policy.Ctx, site policy.Site) policy.Result {
+				in, ok := c.Inline(site.Slot)
+				if !ok {
+					return policy.Swallow
+				}
+				flat := in.Flat()
+				if len(flat) >= 2 && flat[len(flat)-1] == '!' && flat[len(flat)-2] == ' ' {
+					return policy.Do(vocab.Ops(doc.EditText{At: site.Slot, From: len(flat) - 2, To: len(flat) - 1}))
+				}
+				return policy.Swallow
+			})
+	})
+	prog, err := policy.Compile(policy.Manifest{Profile: profile.Profile,
+		Enabled: []*policy.Policy{core.Policy, del, feedback.Policy}, Strict: true,
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := openProgram(t, prog)
+	p.typeText("hello !")
 	if got := p.pulseRanges(); len(got) != 1 || got[0] != [2]int{4, 5} {
 		t.Fatalf("deletion pulse ranges = %v", got)
 	}
