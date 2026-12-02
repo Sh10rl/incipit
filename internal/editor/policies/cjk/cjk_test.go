@@ -212,3 +212,54 @@ func TestRewriteStaysInsideTheLineAroundInlineNodes(t *testing.T) {
 		t.Fatalf("text = %q, want %q", got, "ab 中文，English")
 	}
 }
+
+func TestPunctuationUsesLocalScriptContext(t *testing.T) {
+	h := newHarness(t, nil)
+	h.typeText("Hello, world. 你好 hello, world! (test)")
+	h.want("Hello, world. 你好 hello, world! (test)")
+
+	h = newHarness(t, nil)
+	h.typeText("今天用Go写代码,很开心.")
+	h.want("今天用 Go 写代码，很开心。")
+
+	h = newHarness(t, nil)
+	h.typeText("你好(测试)")
+	h.want("你好（测试）")
+
+	h = newHarness(t, nil)
+	h.typeText("你好(test)")
+	h.want("你好(test)")
+}
+
+func TestLeadingDigitsDeferSpacingBeforeCJKAndCaretStaysBeforeAutoSpace(t *testing.T) {
+	// Leading digits at paragraph start before existing CJK do not insert a space yet.
+	h := newHarness(t, nil)
+	h.typeText("你好")
+	n := h.e.Snapshot().Root().Slot(0).Child(0).ID()
+	h.do(vocab.Input{Intent: vocab.Place{Stop: doc.CaretAt(doc.At(doc.SlotRef{Node: n}, 0))}})
+	h.typeText("12")
+	h.want("12你好")
+	// Typing CJK right after those digits restores spacing cleanly.
+	h.typeText("年")
+	h.want("12 年你好")
+
+	// Empty line "2026" followed by "年" spaces normally.
+	h = newHarness(t, nil)
+	h.typeText("2026年")
+	h.want("2026 年")
+
+	// Caret stays immediately after newly typed text when spacing ahead of existing text.
+	h = newHarness(t, nil)
+	h.typeText("你好")
+	n = h.e.Snapshot().Root().Slot(0).Child(0).ID()
+	h.do(vocab.Input{Intent: vocab.Place{Stop: doc.CaretAt(doc.At(doc.SlotRef{Node: n}, 0))}})
+	h.typeText("hello")
+	h.want("hello 你好")
+
+	h = newHarness(t, nil)
+	h.typeText("English")
+	n = h.e.Snapshot().Root().Slot(0).Child(0).ID()
+	h.do(vocab.Input{Intent: vocab.Place{Stop: doc.CaretAt(doc.At(doc.SlotRef{Node: n}, 0))}})
+	h.typeText("中文")
+	h.want("中文 English")
+}

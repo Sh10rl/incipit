@@ -237,7 +237,9 @@ func (p pair) EditSide(side vocab.Side, spelling vocab.Spelling) vocab.Edit {
 
 // Exit is after the closer; Entry is before it, where the caret was.
 // Closes: the pair's closer closes it.
-func (p pair) Closes(text string) bool { return text == p.Close }
+func (p pair) Closes(text string) bool {
+	return text == p.Close || (p.Close == "）" && text == ")")
+}
 
 func (p pair) Exit() doc.Caret  { return doc.CaretAt(doc.At(p.slot, p.to)) }
 func (p pair) Entry() doc.Caret { return doc.CaretAt(doc.At(p.slot, p.innerTo)) }

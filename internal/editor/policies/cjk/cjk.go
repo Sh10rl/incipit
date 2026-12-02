@@ -1,5 +1,5 @@
 // Package cjk is the CJK policy: a Script rewrite that refines punctuation
-// width by a line's script and spaces adjacent CJK and Latin text. It
+// width by local CJK script context and spaces adjacent CJK and Latin text. It
 // reacts only to text typed or committed by an IME.
 package cjk
 
@@ -70,33 +70,47 @@ func rewrite(c *policy.Ctx, site policy.Site, opts options) policy.Result {
 		return policy.Swallow
 	}
 	flat := in.Flat()
-	return policy.Do(vocab.RefineLines(c.Doc().Schema(), site.Slot, in, site.From, site.To, site.Spared, func(stretch vocab.Runes, at int) (vocab.Runes, bool) {
-		return refine(stretch, lineHasCJK(flat, at), opts)
-	})...)
-}
-
-func lineHasCJK(text string, at int) bool {
-	at, end := vocab.LineAround(text, at, at)
-	for at < end {
-		r, size := utf8.DecodeRuneInString(text[at:])
-		if r != doc.NodeByte && vocab.IsCJK(r) {
-			return true
-		}
-		at += size
+	deferSpaceAt := leadingParagraphDigitsEnd(flat, site.From, site.To)
+	changes := vocab.RefineChanges(c.Doc().Schema(), site.Slot, in, site.From, site.To, site.Spared, func(stretch vocab.Runes, at int) (vocab.Runes, bool) {
+		return refine(stretch, at, deferSpaceAt, opts)
+	})
+	if len(changes) == 0 {
+		return policy.Swallow
 	}
-	return false
+	res := policy.Do(vocab.EditsOfChanges(site.Slot, changes)...)
+	if c.Selection().IsCollapsed() && c.Head().Pos.Ref() == site.Slot && c.Head().Stop == 0 {
+		mapped := vocab.MapOffsetThroughChanges(c.Head().Pos.Offset, changes, true)
+		res = res.With(doc.Collapsed(doc.CaretAt(doc.At(site.Slot, mapped))))
+	}
+	return res
 }
 
-func refine(cells vocab.Runes, hasCJK bool, opts options) (vocab.Runes, bool) {
+// leadingParagraphDigitsEnd reports the end byte offset of 1–9 ASCII digits at
+// the start of the line holding [from, to) when the typed edit just ended at
+// those digits (before existing text), so "1" or "12" typed at the start of a
+// CJK line is not separated from its upcoming "." or ")" marker.
+func leadingParagraphDigitsEnd(flat string, from, to int) int {
+	lineStart, lineEnd := vocab.LineAround(flat, from, to)
+	digitEnd := lineStart
+	for digitEnd < lineEnd && digitEnd-lineStart < 9 && flat[digitEnd] >= '0' && flat[digitEnd] <= '9' {
+		digitEnd++
+	}
+	if digitEnd > lineStart && to == digitEnd {
+		return digitEnd
+	}
+	return -1
+}
+
+func refine(cells vocab.Runes, at, deferSpaceAt int, opts options) (vocab.Runes, bool) {
 	cells = slices.Clone(cells)
 	before := cells.Text()
 	urls := urlRanges(cells)
-	if opts.punctuation && hasCJK {
+	if opts.punctuation {
 		cells = punctuationWidth(cells, urls)
 		urls = urlRanges(cells)
 	}
 	if opts.spacing {
-		cells = cjkLatinSpacing(cells, urls)
+		cells = cjkLatinSpacing(cells, at, deferSpaceAt, urls)
 	}
 	return cells, cells.Text() != before
 }
@@ -112,18 +126,88 @@ var fullwidth = map[rune]rune{
 	')': '）',
 }
 
-// punctuationWidth changes ASCII punctuation only outside URLs. A numeric
-// separator, and a possible decimal or clock punctuation at a line's end,
-// is left for the next character to settle.
+// punctuationWidth gives ASCII punctuation full width only in local CJK script
+// context (never across English clauses that happen to share a line with CJK)
+// and outside URLs, decimals, and pending clock punctuation. Balanced
+// parentheses follow the script of what they enclose so English "(test)" on
+// a CJK line stays ASCII while "(测试)" becomes "（测试）".
 func punctuationWidth(cells vocab.Runes, urls []span) vocab.Runes {
+	parenMatched := make([]bool, len(cells))
+	parenCJK := make([]bool, len(cells))
+	var openStack []int
+	for i, cell := range cells {
+		if inSpans(urls, i) {
+			continue
+		}
+		switch cell.R {
+		case '(':
+			openStack = append(openStack, i)
+		case ')':
+			if len(openStack) > 0 {
+				openIdx := openStack[len(openStack)-1]
+				openStack = openStack[:len(openStack)-1]
+				hasCJK := hasCJKBetween(cells, openIdx+1, i)
+				parenMatched[openIdx] = true
+				parenMatched[i] = true
+				parenCJK[openIdx] = hasCJK
+				parenCJK[i] = hasCJK
+			}
+		}
+	}
+
 	for i, cell := range cells {
 		want, ok := fullwidth[cell.R]
-		if !ok || inSpans(urls, i) || numericException(cells, i) || deferredException(cells, i) {
+		if !ok || inSpans(urls, i) {
 			continue
+		}
+		switch cell.R {
+		case '(':
+			if parenMatched[i] {
+				if !parenCJK[i] {
+					continue
+				}
+			} else if !(i+1 < len(cells) && cjkLetter(cells[i+1].R)) {
+				continue
+			}
+		case ')':
+			if parenMatched[i] {
+				if !parenCJK[i] {
+					continue
+				}
+			} else if !localCJKContext(cells, i) {
+				continue
+			}
+		default:
+			if numericException(cells, i) || deferredException(cells, i) || !localCJKContext(cells, i) {
+				continue
+			}
 		}
 		cells[i].R = want
 	}
 	return cells
+}
+
+func hasCJKBetween(cells vocab.Runes, from, to int) bool {
+	for i := from; i < to; i++ {
+		if vocab.IsCJK(cells[i].R) {
+			return true
+		}
+	}
+	return false
+}
+
+func localCJKContext(cells vocab.Runes, i int) bool {
+	for j := i - 1; j >= 0; j-- {
+		r := cells[j].R
+		if strings.ContainsRune("”’」』）】》〉〕］｝", r) {
+			continue
+		}
+		if vocab.IsCJK(r) {
+			return true
+		}
+		break
+	}
+	return i+1 < len(cells) && cjkLetter(cells[i+1].R)
 }
 
 func numericException(cells vocab.Runes, i int) bool {
@@ -156,12 +240,18 @@ func deferredException(cells vocab.Runes, i int) bool {
 }
 
 // cjkLatinSpacing inserts one space at either direction of CJK/Latin
-// adjacency. Punctuation and URL interiors are not boundaries.
-func cjkLatinSpacing(cells vocab.Runes, urls []span) vocab.Runes {
+// adjacency. Punctuation, URL interiors, and paragraph-leading digits
+// being typed before CJK text are not boundaries.
+func cjkLatinSpacing(cells vocab.Runes, at, deferSpaceAt int, urls []span) vocab.Runes {
 	out := make(vocab.Runes, 0, len(cells)+8)
+	pos := at
 	for i, cell := range cells {
+		pos += utf8.RuneLen(cell.R)
 		out = append(out, cell)
 		if i+1 >= len(cells) || inSpans(urls, i) && inSpans(urls, i+1) {
+			continue
+		}
+		if deferSpaceAt >= 0 && pos == deferSpaceAt {
 			continue
 		}
 		next := cells[i+1].R
