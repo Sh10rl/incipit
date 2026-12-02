@@ -97,8 +97,9 @@ func (s *Store) AddMedia(data []byte, name string) (Media, error) {
 	if !ok {
 		return Media{}, ErrMediaFormat
 	}
+	orientation := mediaOrientation(data, format)
 	if kind.NormalizePNG {
-		if data, err = asPNG(data); err != nil {
+		if data, err = asPNG(data, orientation); err != nil {
 			return Media{}, fmt.Errorf("%w: %v", ErrMediaFormat, err)
 		}
 		name = strings.TrimSuffix(name, filepath.Ext(name))
@@ -106,12 +107,13 @@ func (s *Store) AddMedia(data []byte, name string) (Media, error) {
 			name += "." + kind.StoredExtension
 		}
 	}
+	width, height := orientedDimensions(config.Width, config.Height, orientation)
 	sum := sha256.Sum256(data)
 	media := Media{
 		Hash:   hex.EncodeToString(sum[:]),
 		Type:   kind.StoredMIME,
-		Width:  config.Width,
-		Height: config.Height,
+		Width:  width,
+		Height: height,
 		Bytes:  int64(len(data)),
 		Name:   name,
 		Added:  time.Now(),
@@ -145,11 +147,12 @@ func (s *Store) AddMedia(data []byte, name string) (Media, error) {
 	return media, nil
 }
 
-func asPNG(data []byte) ([]byte, error) {
+func asPNG(data []byte, orientation int) ([]byte, error) {
 	picture, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
 		return nil, err
 	}
+	picture = orientImage(picture, orientation)
 	var encoded bytes.Buffer
 	if err := png.Encode(&encoded, picture); err != nil {
 		return nil, err
@@ -163,7 +166,11 @@ func (s *Store) MediaPNG(media Media) ([]byte, error) {
 	if err != nil || media.Type == "image/png" {
 		return data, err
 	}
-	return asPNG(data)
+	o := 0
+	if media.Type == "image/jpeg" {
+		o = mediaOrientation(data, "jpeg")
+	}
+	return asPNG(data, o)
 }
 
 // Media is the picture a hash names, if the notebook keeps it.

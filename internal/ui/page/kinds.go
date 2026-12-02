@@ -152,7 +152,7 @@ func (ruleKind) paint(el *Element, p *ui.Painter, u *unitLayout, ux, uy float32)
 type figureKind struct{ baseKind }
 
 func (figureKind) lay(lc *layoutCache, u *unitLayout, p *present.Presentation, comp *policy.Composition, th present.Theme, m Metrics, width float32, in objectIn) {
-	lc.layFigure(u, p, comp, th, m, width, in.span)
+	lc.layFigure(u, p, comp, th, m, width, in)
 }
 func (figureKind) paint(el *Element, p *ui.Painter, u *unitLayout, ux, uy float32) float32 {
 	el.paintFigure(p, u, ux, uy, el.paintNow, el.animate)

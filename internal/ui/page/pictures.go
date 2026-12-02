@@ -34,6 +34,7 @@ type Pictures struct {
 
 	mu      sync.Mutex
 	entries map[string]*pictureEntry
+	gen     uint64
 	swept   time.Time
 	// asked is when a picture was last asked for: the last frame with
 	// pictures, before which the window may have drawn nothing.
@@ -111,6 +112,39 @@ func (p *Pictures) State(media string) PictureState {
 	return PictureLoading
 }
 
+// Gen reports how many times decoded pictures have become ready.
+func (p *Pictures) Gen() uint64 {
+	if p == nil {
+		return 0
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.gen
+}
+
+// Size reports the decoded upright pixel size of media when ready (or decodes
+// synchronously when p.Sync is set).
+func (p *Pictures) Size(media string) (w, h int, ok bool) {
+	if p == nil || p.Read == nil || media == "" {
+		return 0, 0, false
+	}
+	if p.Sync {
+		bmp, state := p.Picture(media, time.Time{})
+		if state == PictureReady && bmp != nil {
+			bw, bh := bmp.Size()
+			return bw, bh, bw > 0 && bh > 0
+		}
+		return 0, 0, false
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if entry, found := p.entries[media]; found && entry.state == PictureReady && entry.bitmap != nil {
+		bw, bh := entry.bitmap.Size()
+		return bw, bh, bw > 0 && bh > 0
+	}
+	return 0, 0, false
+}
+
 func (p *Pictures) decode(media string, entry *pictureEntry) {
 	data, err := p.Read(media)
 	var bitmap *ui.Bitmap
@@ -125,6 +159,8 @@ func (p *Pictures) decode(media string, entry *pictureEntry) {
 	entry.bitmap, entry.state = bitmap, PictureReady
 	if err != nil {
 		entry.bitmap, entry.state = nil, PictureMissing
+	} else {
+		p.gen++
 	}
 	wake := p.Wake
 	p.mu.Unlock()

@@ -1,7 +1,11 @@
 package page
 
 import (
+	"bytes"
+	"encoding/binary"
 	"fmt"
+	"image"
+	"image/jpeg"
 	"testing"
 	"time"
 
@@ -289,5 +293,85 @@ func TestAnOpenCaptionLineShowsItsHint(t *testing.T) {
 	u = el.Editor.layout.units[1]
 	if !u.surfaces[0].open || !el.hinted(u) {
 		t.Fatalf("a selected figure's caption: open %v, hinted %v; want its line open with its hint", u.surfaces[0].open, el.hinted(u))
+	}
+}
+
+func jpegWithOrientation(t *testing.T, w, h, orientation int) []byte {
+	t.Helper()
+	var raw bytes.Buffer
+	if err := jpeg.Encode(&raw, image.NewGray(image.Rect(0, 0, w, h)), nil); err != nil {
+		t.Fatal(err)
+	}
+	b := raw.Bytes()
+	var tiffHdr bytes.Buffer
+	tiffHdr.WriteString("II")
+	_ = binary.Write(&tiffHdr, binary.LittleEndian, uint16(42))
+	_ = binary.Write(&tiffHdr, binary.LittleEndian, uint32(8))
+	_ = binary.Write(&tiffHdr, binary.LittleEndian, uint16(1))
+	_ = binary.Write(&tiffHdr, binary.LittleEndian, uint16(0x0112))
+	_ = binary.Write(&tiffHdr, binary.LittleEndian, uint16(3))
+	_ = binary.Write(&tiffHdr, binary.LittleEndian, uint32(1))
+	_ = binary.Write(&tiffHdr, binary.LittleEndian, uint16(orientation))
+	_ = binary.Write(&tiffHdr, binary.LittleEndian, uint16(0))
+	_ = binary.Write(&tiffHdr, binary.LittleEndian, uint32(0))
+	var app1 bytes.Buffer
+	app1.Write([]byte{0xff, 0xe1})
+	_ = binary.Write(&app1, binary.BigEndian, uint16(2+6+tiffHdr.Len()))
+	app1.WriteString("Exif\x00\x00")
+	app1.Write(tiffHdr.Bytes())
+	var out bytes.Buffer
+	out.Write(b[:2])
+	out.Write(app1.Bytes())
+	out.Write(b[2:])
+	return out.Bytes()
+}
+
+// Existing notebooks holding un-rotated 400x200 metadata for an EXIF-oriented
+// portrait JPEG reconcile cleanly to a portrait layout once decoded (#23).
+func TestTransposedStoredFigureReconcilesWithUprightBitmap(t *testing.T) {
+	jpg := jpegWithOrientation(t, 400, 200, 6) // upright is 200x400
+
+	// Synchronous decoding (used by Print / still layouts): portrait on first layout.
+	el := newElement(t)
+	el.viewport.H = 1200
+	el.Pictures = &Pictures{
+		Sync: true,
+		Read: func(string) ([]byte, error) { return jpg, nil },
+	}
+	el.Editor.Do(profile.PlaceFigures{Pictures: []profile.Picture{{Media: "portrait", Width: 400, Height: 200}}}, time.Unix(200, 0))
+	pl := el.relayout()
+	u := pl.units[0]
+	if !(u.box.H > u.box.W) {
+		t.Fatalf("sync layout box = %v, want portrait (H > W)", u.box)
+	}
+
+	// Asynchronous decoding + Wake: starts landscape from stored attrs, then flips
+	// to portrait as soon as decoding completes without needing doc mutation.
+	woke := make(chan struct{}, 2)
+	el2 := newElement(t)
+	el2.viewport.H = 1200
+	el2.Pictures = &Pictures{
+		Read: func(string) ([]byte, error) { return jpg, nil },
+		Wake: func() {
+			select {
+			case woke <- struct{}{}:
+			default:
+			}
+		},
+	}
+	el2.Editor.Do(profile.PlaceFigures{Pictures: []profile.Picture{{Media: "portrait", Width: 400, Height: 200}}}, time.Unix(200, 0))
+	pl2 := el2.relayout()
+	u2 := pl2.units[0]
+	if _, state := el2.Pictures.Picture("portrait", time.Unix(201, 0)); state != PictureReady {
+		select {
+		case <-woke:
+		case <-time.After(2 * time.Second):
+			t.Fatal("timed out waiting for async picture decode wake")
+		}
+	}
+	pl2 = el2.relayout()
+	u2 = pl2.units[0]
+	if !(u2.box.H > u2.box.W) {
+		t.Fatalf("async layout box after decode = %v, want portrait (H > W)", u2.box)
 	}
 }

@@ -254,6 +254,7 @@ func (el *Element) relayout() *pageLayout {
 		el.column = el.Inset
 	}
 	el.setWindow()
+	ed.cache.pictures = el.Pictures
 	was := ed.layout
 	pl := ed.Relayout()
 	if d := ed.TakeShift(); d != 0 {

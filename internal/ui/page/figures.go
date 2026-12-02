@@ -115,10 +115,13 @@ func figureSize(shape profile.Shape, width float32, m Metrics) figureFit {
 
 // layFigure lays a figure out: its picture's box, and its caption under it
 // in the picture's alignment.
-func (lc *layoutCache) layFigure(u *unitLayout, p *present.Presentation, comp *policy.Composition, th present.Theme, m Metrics, width float32, span int) {
+func (lc *layoutCache) layFigure(u *unitLayout, p *present.Presentation, comp *policy.Composition, th present.Theme, m Metrics, width float32, in objectIn) {
 	shape := profile.ShapeOf(p.Node)
-	if span >= 0 {
-		shape.Span = span
+	if in.span >= 0 {
+		shape.Span = in.span
+	}
+	if in.picW > 0 && in.picH > 0 {
+		shape.Width, shape.Height = in.picW, in.picH
 	}
 	u.figure = &shape
 	fit := figureSize(shape, width, m)

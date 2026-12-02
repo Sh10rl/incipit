@@ -318,8 +318,9 @@ type layoutKey struct {
 // width its border's drag sets, a text's size on its way to its own.
 type objectIn struct {
 	// span is a figure's span, or -1.
-	span  int
-	table table.In
+	span       int
+	picW, picH int
+	table      table.In
 	// size is the size a text unit is laid out at, over the body, and gap
 	// the room above it, in gaps, as its text resizes; 0 where it stands at
 	// its own (sizes.go).
@@ -400,9 +401,10 @@ type layoutCache struct {
 	// changed, until a paint takes it up (sizes.go).
 	resized map[doc.ID]resize
 	// good is each formula's last source that set soundly.
-	good    map[lastGood]string
-	sugg    *policy.Suggestion
-	themeID uintptr
+	good     map[lastGood]string
+	sugg     *policy.Suggestion
+	themeID  uintptr
+	pictures *Pictures
 }
 
 func newLayoutCache() *layoutCache {

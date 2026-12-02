@@ -75,6 +75,14 @@ func (lc *layoutCache) build(pres []*present.Presentation, hint []*unitLayout, d
 		if in, ok := ins[p.Unit]; ok {
 			key.in = in
 		}
+		if p.Node != nil && p.Node.Kind() == profile.Figure && lc.pictures != nil {
+			shape := profile.ShapeOf(p.Node)
+			if bw, bh, ok := lc.pictures.Size(shape.Media); ok &&
+				shape.Width > 0 && shape.Height > 0 && bw != bh && shape.Width != shape.Height &&
+				(bw > bh) != (shape.Width > shape.Height) {
+				key.in.picW, key.in.picH = shape.Height, shape.Width
+			}
+		}
 		if c := deco.Composition; c != nil && holdsSlot(p, c.At.Ref()) {
 			key.comp = fmt.Sprintf("%v|%s|%v", c.At, c.Text, c.Selected)
 		}

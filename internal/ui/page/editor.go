@@ -100,6 +100,7 @@ type builtFrom struct {
 	version uint64
 	theme   uintptr
 	metrics Metrics
+	picGen  uint64
 }
 
 // NewEditor opens a view of the engine.
@@ -140,7 +141,7 @@ func (ed *Editor) SetStyle(key any, th present.Theme, m Metrics) {
 // the window lays out: while none of them changed, and the window is
 // still within that band, it is the one last built.
 func (ed *Editor) Relayout() *pageLayout {
-	in := builtFrom{version: ed.Engine.Version(), theme: ed.cache.themeID, metrics: ed.metrics}
+	in := builtFrom{version: ed.Engine.Version(), theme: ed.cache.themeID, metrics: ed.metrics, picGen: ed.cache.pictures.Gen()}
 	if ed.layout != nil && ed.built == in && maps.Equal(ed.builtAsks, ed.asks) && ed.window.covers(ed.laid, ed.layout.rest) {
 		return ed.layout
 	}

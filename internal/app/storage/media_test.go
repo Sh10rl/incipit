@@ -2,6 +2,7 @@ package storage
 
 import (
 	"bytes"
+	"encoding/binary"
 	"errors"
 	"image"
 	"image/color"
@@ -142,5 +143,196 @@ func TestAPictureGoesOutAsAFileOrAPNG(t *testing.T) {
 	config, err := png.DecodeConfig(bytes.NewReader(data))
 	if err != nil || config.Width != 3 || config.Height != 2 {
 		t.Fatalf("PNG %+v, %v", config, err)
+	}
+}
+
+func makeOrientedJPEG(t *testing.T, width, height, orientation int) []byte {
+	t.Helper()
+	// Distinct quadrant colors so rotation/reflection mistakes fail pixel checks.
+	img := image.NewNRGBA(image.Rect(0, 0, width, height))
+	for y := range height {
+		for x := range width {
+			var c color.NRGBA
+			switch {
+			case x < width/2 && y < height/2:
+				c = color.NRGBA{R: 240, A: 255}
+			case x >= width/2 && y < height/2:
+				c = color.NRGBA{G: 240, A: 255}
+			case x < width/2 && y >= height/2:
+				c = color.NRGBA{B: 240, A: 255}
+			default:
+				c = color.NRGBA{R: 240, G: 240, A: 255}
+			}
+			img.SetNRGBA(x, y, c)
+		}
+	}
+	var raw bytes.Buffer
+	if err := jpeg.Encode(&raw, img, &jpeg.Options{Quality: 95}); err != nil {
+		t.Fatal(err)
+	}
+	b := raw.Bytes()
+
+	var tiffHdr bytes.Buffer
+	tiffHdr.WriteString("II")
+	_ = binary.Write(&tiffHdr, binary.LittleEndian, uint16(42))
+	_ = binary.Write(&tiffHdr, binary.LittleEndian, uint32(8))
+	_ = binary.Write(&tiffHdr, binary.LittleEndian, uint16(1))
+	_ = binary.Write(&tiffHdr, binary.LittleEndian, uint16(0x0112))
+	_ = binary.Write(&tiffHdr, binary.LittleEndian, uint16(3))
+	_ = binary.Write(&tiffHdr, binary.LittleEndian, uint32(1))
+	_ = binary.Write(&tiffHdr, binary.LittleEndian, uint16(orientation))
+	_ = binary.Write(&tiffHdr, binary.LittleEndian, uint16(0))
+	_ = binary.Write(&tiffHdr, binary.LittleEndian, uint32(0))
+
+	var app1 bytes.Buffer
+	app1.Write([]byte{0xff, 0xe1})
+	_ = binary.Write(&app1, binary.BigEndian, uint16(2+6+tiffHdr.Len()))
+	app1.WriteString("Exif\x00\x00")
+	app1.Write(tiffHdr.Bytes())
+
+	var out bytes.Buffer
+	out.Write(b[:2])
+	out.Write(app1.Bytes())
+	out.Write(b[2:])
+	return out.Bytes()
+}
+
+func makeOrientedTIFF(t *testing.T, width, height, orientation int) []byte {
+	t.Helper()
+	pix := make([]byte, 0, width*height*3)
+	for y := range height {
+		for x := range width {
+			if x == 0 && y == 0 {
+				pix = append(pix, 255, 0, 0)
+			} else {
+				pix = append(pix, 0, 0, 255)
+			}
+		}
+	}
+	// Layout: 8-byte header -> IFD (2 + 12*10 + 4 = 126 bytes) -> BitsPerSample (6) -> pixels.
+	const (
+		ifdOffset  = 8
+		numEntries = 10
+		bpsOffset  = ifdOffset + 2 + numEntries*12 + 4
+		dataOffset = bpsOffset + 6
+	)
+	var out bytes.Buffer
+	out.WriteString("II")
+	_ = binary.Write(&out, binary.LittleEndian, uint16(42))
+	_ = binary.Write(&out, binary.LittleEndian, uint32(ifdOffset))
+	_ = binary.Write(&out, binary.LittleEndian, uint16(numEntries))
+	entry := func(tag, typ uint16, count, val uint32) {
+		_ = binary.Write(&out, binary.LittleEndian, tag)
+		_ = binary.Write(&out, binary.LittleEndian, typ)
+		_ = binary.Write(&out, binary.LittleEndian, count)
+		if typ == 3 && count == 1 {
+			_ = binary.Write(&out, binary.LittleEndian, uint16(val))
+			_ = binary.Write(&out, binary.LittleEndian, uint16(0))
+		} else {
+			_ = binary.Write(&out, binary.LittleEndian, val)
+		}
+	}
+	entry(256, 4, 1, uint32(width))
+	entry(257, 4, 1, uint32(height))
+	entry(258, 3, 3, bpsOffset)
+	entry(259, 3, 1, 1) // no compression
+	entry(262, 3, 1, 2) // RGB
+	entry(273, 4, 1, dataOffset)
+	entry(0x0112, 3, 1, uint32(orientation))
+	entry(277, 3, 1, 3) // SamplesPerPixel = 3
+	entry(278, 4, 1, uint32(height))
+	entry(279, 4, 1, uint32(len(pix)))
+	_ = binary.Write(&out, binary.LittleEndian, uint32(0))
+	for range 3 {
+		_ = binary.Write(&out, binary.LittleEndian, uint16(8))
+	}
+	out.Write(pix)
+	return out.Bytes()
+}
+
+func TestAddMediaAndPNGHonorEXIFOrientation(t *testing.T) {
+	store := openStore(t, t.TempDir())
+	defer store.Close()
+
+	// Orientations 1..8 on a 16x8 raw JPEG: 5..8 swap display dimensions to 8x16.
+	for _, tc := range []struct {
+		o       int
+		wantW   int
+		wantH   int
+		topLeft string // dominant channel expected near (1, 1) of upright PNG
+	}{
+		{1, 16, 8, "R"},
+		{2, 16, 8, "G"},
+		{3, 16, 8, "RG"},
+		{4, 16, 8, "B"},
+		{5, 8, 16, "R"},
+		{6, 8, 16, "B"},  // 90 CW: bottom-left (B) rotates to top-left
+		{7, 8, 16, "RG"}, // transverse
+		{8, 8, 16, "G"},  // 270 CW: top-right (G) rotates to top-left
+	} {
+		jpg := makeOrientedJPEG(t, 16, 8, tc.o)
+		m, err := store.AddMedia(jpg, "photo.jpg")
+		if err != nil {
+			t.Fatalf("orientation %d AddMedia: %v", tc.o, err)
+		}
+		if m.Width != tc.wantW || m.Height != tc.wantH {
+			t.Fatalf("orientation %d size = %dx%d, want %dx%d", tc.o, m.Width, m.Height, tc.wantW, tc.wantH)
+		}
+		pngData, err := store.MediaPNG(m)
+		if err != nil {
+			t.Fatalf("orientation %d MediaPNG: %v", tc.o, err)
+		}
+		decoded, err := png.Decode(bytes.NewReader(pngData))
+		if err != nil {
+			t.Fatalf("orientation %d png.Decode: %v", tc.o, err)
+		}
+		if b := decoded.Bounds(); b.Dx() != tc.wantW || b.Dy() != tc.wantH {
+			t.Fatalf("orientation %d PNG size = %dx%d, want %dx%d", tc.o, b.Dx(), b.Dy(), tc.wantW, tc.wantH)
+		}
+		r, g, b, _ := decoded.At(1, 1).RGBA()
+		switch tc.topLeft {
+		case "R":
+			if !(r > g && r > b) {
+				t.Fatalf("orientation %d top-left RGB=(%d,%d,%d), want R", tc.o, r>>8, g>>8, b>>8)
+			}
+		case "G":
+			if !(g > r && g > b) {
+				t.Fatalf("orientation %d top-left RGB=(%d,%d,%d), want G", tc.o, r>>8, g>>8, b>>8)
+			}
+		case "B":
+			if !(b > r && b > g) {
+				t.Fatalf("orientation %d top-left RGB=(%d,%d,%d), want B", tc.o, r>>8, g>>8, b>>8)
+			}
+		case "RG":
+			if !(r > b && g > b) {
+				t.Fatalf("orientation %d top-left RGB=(%d,%d,%d), want R+G", tc.o, r>>8, g>>8, b>>8)
+			}
+		}
+	}
+
+	// TIFF with Orientation 6 (16x8 raw -> 8x16 upright normalized PNG).
+	tif := makeOrientedTIFF(t, 16, 8, 6)
+	tm, err := store.AddMedia(tif, "scan.tiff")
+	if err != nil {
+		t.Fatalf("TIFF AddMedia: %v", err)
+	}
+	if tm.Width != 8 || tm.Height != 16 {
+		t.Fatalf("TIFF size = %dx%d, want 8x16", tm.Width, tm.Height)
+	}
+	tPNG, err := store.MediaPNG(tm)
+	if err != nil {
+		t.Fatalf("TIFF MediaPNG: %v", err)
+	}
+	tDecoded, err := png.Decode(bytes.NewReader(tPNG))
+	if err != nil {
+		t.Fatalf("TIFF png.Decode: %v", err)
+	}
+	if b := tDecoded.Bounds(); b.Dx() != 8 || b.Dy() != 16 {
+		t.Fatalf("TIFF PNG size = %dx%d, want 8x16", b.Dx(), b.Dy())
+	}
+	// Origin pixel (0,0) rotated 90 CW lands at top-right (7, 0).
+	r, _, bCh, _ := tDecoded.At(7, 0).RGBA()
+	if !(r > bCh) {
+		t.Fatalf("TIFF rotated pixel at (7,0) RGB=(%d,%d), want R", r>>8, bCh>>8)
 	}
 }
