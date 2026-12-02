@@ -76,6 +76,8 @@ type fakeLibrary struct {
 	fail map[string]bool
 	// unwritten holds no word in any sheet, as a new notebook.
 	unwritten bool
+	// keys are the shortcuts $key offers, as the Keymap names them.
+	keys []string
 }
 
 // call records what the library was asked, and what changes it changes
@@ -200,8 +202,11 @@ func (f *fakeLibrary) CountValues(_, _ string, values []string) map[string]int {
 }
 
 func (f *fakeLibrary) SearchNames(key string) []string {
-	if key == "tag" {
+	switch key {
+	case "tag":
 		return []string{"work", "weekly"}
+	case "key":
+		return f.keys
 	}
 	return nil
 }

@@ -1,11 +1,13 @@
 package shell
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/caelyreth/incipit/internal/ui/theme"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -568,4 +570,72 @@ func TestARibbonPressedAsItGlidesIsTaken(t *testing.T) {
 	if state.InSettings() {
 		t.Fatalf("one press on the × should take the settings away: %v", state.field.conditions)
 	}
+}
+
+// wordySettings are fakeSettings whose sections are full of words, for
+// what passes under the pill to show.
+type wordySettings struct{ *fakeSettings }
+
+func (w wordySettings) SectionView(c *ui.Context, _ theme.Theme, id string, _ SettingsFind) {
+	for i := range 30 {
+		ui.Text(c, fmt.Sprintf("%s row %d — words that run across the card", id, i))
+	}
+}
+
+// Stuck at the foot with a key's values offered over it, the field
+// passing under them is covered as far as the farthest row: the words of
+// the settings under it do not show through between the ribbons.
+func TestTheValuesOverAStuckPillStandOnItsGround(t *testing.T) {
+	state, library, tester := onField(t, 760, 940)
+	for i := range 40 {
+		library.keys = append(library.keys, fmt.Sprintf("⌘%c%d", 'A'+i%26, i/26))
+	}
+	state.AppSettings = wordySettings{&fakeSettings{}}
+	settle(tester)
+	if err := tester.Click("Show settings"); err != nil {
+		t.Fatal(err)
+	}
+	settle(tester)
+	if err := tester.Click("Key"); err != nil {
+		t.Fatal(err)
+	}
+	settle(tester)
+	tester.Key(ui.Cmd, ui.KeyK)
+	settle(tester)
+	for range 15 {
+		tester.Scroll(380, 470, 0, -30)
+		tester.Frame()
+	}
+	settle(tester)
+	if state.field.stuck < 0.99 || !state.field.stuckFoot || state.field.opened == nil {
+		t.Fatalf("The open pill should stand stuck at the foot, but stands %v so (foot %v).", state.field.stuck, state.field.stuckFoot)
+	}
+	more, ok := tester.Find("17 more")
+	if !ok {
+		t.Fatalf("The values should be offered over the pill: %v", tester.Texts())
+	}
+	img := tester.Image()
+	lum := func(x, y int) float64 {
+		r, g, b, _ := img.At(x, y).RGBA()
+		return (0.2126*float64(r) + 0.7152*float64(g) + 0.0722*float64(b)) / 0xffff
+	}
+	ground := lum(int(more.X+more.W+40), int(more.Y+more.H)+60)
+	// Just over the farthest row, across the card, where the words would
+	// show between the ribbons.
+	var most float64
+	for y := int(more.Y) - 8; y < int(more.Y)-1; y++ {
+		for x := 110; x < 600; x++ {
+			most = max(most, abs64(lum(x, y)-ground))
+		}
+	}
+	if most > 0.12 {
+		t.Fatalf("The words under the farthest values show through by %.2f over the ground.", most)
+	}
+}
+
+func abs64(v float64) float64 {
+	if v < 0 {
+		return -v
+	}
+	return v
 }

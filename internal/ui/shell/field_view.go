@@ -479,39 +479,67 @@ func (s *State) fieldView(c *ui.Context, semantic theme.Theme, look stageLook, x
 				})
 		}
 		if s.field.stuck > 0 {
-			s.pillBackdrop(c, semantic, w, edge, ribbonFade, atFoot, listed)
+			s.pillBackdrop(c, semantic, w, edge, baseEdge, ribbonFade, atFoot, listed)
 		}
 		s.horizonView(c, semantic, stageRect{X: w/2 - pill.W/2, Y: py, W: pill.W, H: pill.H}, rl, w, k, animate)
 	})
 }
 
 // pillBackdrop is what the stuck pill stands on, reaching from the
-// window's top, or its foot, as far as edge. In list view it also catches
-// pointer hits over the blurred strip and its expanded ribbons area so
-// clicks do not pass through to cards underneath, clearing pill focus
-// instead when no ribbon or pill control is hit.
-func (s *State) pillBackdrop(c *ui.Context, semantic theme.Theme, w, edge, ribbonFade float32, foot, listed bool) {
-	mask := ui.LinearGradient{From: ui.RGB(0, 0, 0), To: ui.Transparent, Start: 0.15, End: 1.0, Angle: 180}
+// window's top, or its foot, as far as edge. With nothing offered, it
+// fades from that edge over all of it, as a bar's edge does; what the
+// pill offers over the field stands on it whole, as far as edge, and it
+// fades only past it, over as far again as the pill's own (fade), so a
+// row of ribbons far from the pill is not left over what passes under
+// it. In list view it also catches pointer hits as far as edge, over the
+// blurred strip and its expanded ribbons area, so clicks do not pass
+// through to cards underneath, clearing pill focus instead when no ribbon
+// or pill control is hit.
+func (s *State) pillBackdrop(c *ui.Context, semantic theme.Theme, w, edge, fade, ribbonFade float32, foot, listed bool) {
+	held := edge * ribbonFade
+	reach := edge + fade*ribbonFade
+	place := func(b ui.Element, from float32) {
+		if foot {
+			b.Bottom(from)
+		} else {
+			b.Top(from)
+		}
+	}
+	mask := ui.LinearGradient{From: ui.RGB(0, 0, 0), To: ui.Transparent, Start: max(0.15, held/reach), End: 1.0, Angle: 180}
 	if foot {
 		mask.Angle = 0
 	}
 	tintOpacity := s.field.stuck * (1 - 0.18*ribbonFade)
-	for i, item := range []struct {
-		m       ui.Material
-		opacity float32
-	}{
-		{glass.Blur{Radius: 8, Mask: &mask}, s.field.stuck},
-		{glass.ScrollEdge{Bottom: foot, Background: semantic.Surface.Background}, tintOpacity},
-	} {
-		b := ui.Box(c).Key(fmt.Sprint("pill-backdrop-", i)).Absolute().Left(0).Size(w, edge).
-			Opacity(item.opacity).IgnoreInput(i > 0 || !listed).Material(item.m)
-		if foot {
-			b.Bottom(0)
-		} else {
-			b.Top(0)
-		}
+	b := ui.Box(c).Key("pill-backdrop-0").Absolute().Left(0).Size(w, reach).
+		Opacity(s.field.stuck).IgnoreInput(true).Material(glass.Blur{Radius: 8, Mask: &mask})
+	place(b, 0)
+	// Under the ribbons, the ground as strong as the soft edge is where it
+	// starts, so the two meet with no seam.
+	if held > 0 {
+		ground := semantic.Surface.Background
+		b := ui.Box(c).Key("pill-backdrop-held").Absolute().Left(0).Size(w, held).
+			Opacity(tintOpacity).IgnoreInput(true).Draw(func(p *ui.Painter, r ui.Rect) {
+			g := ground.Alpha(softEdge)
+			if p.Preferences().ReduceTransparency {
+				g = ground.Alpha(1)
+			}
+			p.Fill(r, g, 0)
+		})
+		place(b, 0)
+	}
+	b = ui.Box(c).Key("pill-backdrop-1").Absolute().Left(0).Size(w, reach-held).
+		Opacity(tintOpacity).IgnoreInput(true).
+		Material(glass.ScrollEdge{Bottom: foot, Background: semantic.Surface.Background})
+	place(b, held)
+	if listed {
+		b := ui.Box(c).Key("pill-backdrop-hit").Absolute().Left(0).Size(w, edge)
+		place(b, 0)
 	}
 }
+
+// softEdge is how strong the ground is where a soft scroll edge starts,
+// as glass.ScrollEdge lays it.
+const softEdge = 0.85
 
 // lean is how far the horizon goes toward a rise of need, room the most
 // it could: all of a little need, less of each step further, never all
