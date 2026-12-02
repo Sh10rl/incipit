@@ -158,7 +158,7 @@ func TestAResizeCommitsOneSpan(t *testing.T) {
 func TestFigureSizesReadWell(t *testing.T) {
 	m := Metrics{Body: 18, Spacing: 1.6, Window: 1280}
 	const col = 640
-	tall := float32(1280 * figureTall) // 480, over 6 lines of 28.8
+	tall := float32(1280 * figureTall) // 640, over 6 lines of 28.8
 	pic := func(w, h, span int) profile.Shape {
 		return profile.Shape{Picture: profile.Picture{Width: w, Height: h}, Span: span}
 	}
@@ -172,8 +172,9 @@ func TestFigureSizesReadWell(t *testing.T) {
 		{"a small picture is not scaled up", pic(200, 150, 0), 200, 150, 1},
 		{"a wide photo fits the column", pic(4000, 3000, 0), col, 480, 1},
 		{"a panorama fits the column", pic(6000, 1000, 0), col, col / 6.0, 1},
-		{"a tall photo narrows to the bound", pic(3000, 4000, 0), 360, tall, 1},
-		{"a phone screenshot narrows, then crops", pic(1170, 2532, 0), col * figureNarrow, tall, tall / (col * figureNarrow * 2532 / 1170)},
+		{"a tall photo narrows to the bound", pic(3000, 4000, 0), 480, tall, 1},
+		{"a phone screenshot narrows to the bound", pic(1170, 2532, 0), tall * 1170 / 2532, tall, 1},
+		{"a taller screenshot narrows, then crops", pic(1170, 4000, 0), col * figureNarrow, tall, tall / (col * figureNarrow * 4000 / 1170)},
 		{"a long page is cropped at its top", pic(800, 8000, 0), col * figureNarrow, tall, tall / (col * figureNarrow * 10)},
 		{"a span is kept", pic(400, 300, 500), 320, 240, 1},
 		{"a span on a tall picture crops", pic(1000, 2000, 1000), col, tall, tall / (col * 2)},

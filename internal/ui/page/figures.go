@@ -69,9 +69,9 @@ func figureRadius(m Metrics) float32 { return m.Body * 0.35 }
 //   - a picture whose size is unknown takes the column at sixteen by nine.
 
 const (
-	figureTall      = 0.375
+	figureTall      = 0.5
 	figureTallLines = 6
-	figureColumn    = 0.75
+	figureColumn    = 0.9
 	figureNarrow    = 0.35
 	// figureFadeRoom is how much of a cropped picture's height fades out.
 	figureFadeRoom = 0.18
