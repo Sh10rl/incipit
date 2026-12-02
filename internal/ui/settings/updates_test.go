@@ -192,7 +192,7 @@ func TestUpdatesSectionMatchesSiblingCardSpacingAndBadgeBounds(t *testing.T) {
 		},
 	}
 
-	tester := ui.NewTester(state.cards(appsettings.Appearance, appsettings.Updates), 640, 2600)
+	tester := ui.NewTester(state.cards(appsettings.Appearance, appsettings.Notebook, appsettings.Updates), 640, 2600)
 	tester.Frame()
 
 	scale := state.Theme.UIFontSize

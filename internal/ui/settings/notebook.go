@@ -9,6 +9,22 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+const notebookStorageKey = "storage"
+
+func (s *State) notebookSections(add func(key, title, description string, match func() bool), only, query string) {
+	if only != "" && only != notebookStorageKey {
+		return
+	}
+	words := locales.CategoryNotebook() + " " + locales.CategoryNotebookDescription() + " " +
+		locales.NotebookStorageSection() + " " + locales.NotebookLocation() + " " +
+		locales.NotebookLocationDescription() + " " + locales.NotebookBackups() + " " +
+		locales.RestoreBackupEllipsis() + " " + locales.RevealInFileManager() + " " +
+		locales.ChooseFolderEllipsis()
+	add(notebookStorageKey, locales.NotebookStorageSection(), locales.CategoryNotebookDescription(), func() bool {
+		return query == "" || containsFold(words, query)
+	})
+}
+
 func (s *State) notebookSection(c *ui.Context, semantic theme.Theme, sec Section) {
 	scale := s.Theme.UIFontSize
 	inset := theme.Space16.DIPs(scale)

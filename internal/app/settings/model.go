@@ -13,12 +13,13 @@ type Category uint8
 const (
 	Appearance Category = iota + 1
 	Editor
+	Notebook
 	Updates
 	Keymap
 )
 
 // AllCategories is display order.
-var AllCategories = [...]Category{Appearance, Editor, Updates, Keymap}
+var AllCategories = [...]Category{Appearance, Editor, Notebook, Updates, Keymap}
 
 // Key names the category where the field's query does, $in:Keymap, and
 // in its sections' identities, in every language.
@@ -26,6 +27,8 @@ func (c Category) Key() string {
 	switch c {
 	case Editor:
 		return "Editor"
+	case Notebook:
+		return "Notebook"
 	case Updates:
 		return "Updates"
 	case Keymap:
@@ -40,6 +43,8 @@ func (c Category) Title() string {
 	switch c {
 	case Editor:
 		return locales.CategoryEditor()
+	case Notebook:
+		return locales.CategoryNotebook()
 	case Updates:
 		return locales.CategoryUpdates()
 	case Keymap:
@@ -55,6 +60,8 @@ func (c Category) Description() string {
 	switch c {
 	case Editor:
 		return locales.CategoryEditorDescription()
+	case Notebook:
+		return locales.CategoryNotebookDescription()
 	case Updates:
 		return locales.CategoryUpdatesDescription()
 	case Keymap:

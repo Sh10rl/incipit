@@ -3651,6 +3651,15 @@
   "restoreBackupConfirmAction": "Restore Backup",
   "restoredFromSelectedBackup": "Restored backup from {date}",
   "couldntRestoreBackup": "Couldn’t restore backup",
+  "categoryNotebook": "Notebook",
+  "@categoryNotebook": {
+    "description": "A category of Settings: notebook storage and backups."
+  },
+  "categoryNotebookDescription": "Manage where your notebook is stored and restore backups.",
+  "notebookStorageSection": "Storage & Backups",
+  "@notebookStorageSection": {
+    "description": "Section heading under Notebook settings for folder location and automatic backups."
+  },
   "notebookLocation": "Notebook Folder",
   "notebookLocationDescription": "Where your sheets, pictures, and backups live.",
   "notebookBackups": "Automatic Backups",

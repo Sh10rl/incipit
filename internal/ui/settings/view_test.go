@@ -66,7 +66,7 @@ func TestNotebookSectionAndBackupsPopover(t *testing.T) {
 	state.ChangeNotebook = func() { changed = true }
 	state.RestoreBackup = func(opt BackupOption) { restored = opt }
 
-	tester := ui.NewTester(state.cards(appsettings.Appearance), 640, 2000)
+	tester := ui.NewTester(state.cards(appsettings.Notebook), 640, 2000)
 	tester.Frame()
 	for _, want := range []string{locales.NotebookLocation(), state.NotebookRoot, locales.NotebookBackups(), locales.NotebookBackupsCount(1)} {
 		if !tester.HasText(want) {
@@ -94,7 +94,7 @@ func TestNotebookSectionAndBackupsPopover(t *testing.T) {
 	}
 
 	state.PendingRoot = "/Users/example/Archive/Incipit"
-	pendingTester := ui.NewTester(state.cards(appsettings.Appearance), 640, 2000)
+	pendingTester := ui.NewTester(state.cards(appsettings.Notebook), 640, 2000)
 	pendingTester.Frame()
 	if !pendingTester.HasText(state.PendingRoot) || !pendingTester.HasText(locales.NotebookChangedDescription()) {
 		t.Fatalf("missing pending relocation feedback: %#v", pendingTester.Texts())
@@ -115,7 +115,7 @@ func TestNotebookFolderPathInsetsAndBounds(t *testing.T) {
 			semantic := state.Theme.Semantic()
 			ui.Column(c).Fill().Padding(16).Children(func() {
 				ui.Column(c).Width(cardWidth).Children(func() {
-					state.SectionView(c, semantic, appsettings.Appearance.Key()+"/"+notebookKey, "")
+					state.SectionView(c, semantic, appsettings.Notebook.Key()+"/"+notebookStorageKey, "")
 				})
 			})
 		}, int(cardWidth)+64, 900)
@@ -126,7 +126,7 @@ func TestNotebookFolderPathInsetsAndBounds(t *testing.T) {
 	inset := theme.Space16.DIPs(state.Theme.UIFontSize)
 	for _, w := range []float32{560, 400} {
 		tester := renderAt(w)
-		card, ok := tester.AccessByRole(ui.RoleGroup, locales.Notebook())
+		card, ok := tester.AccessByRole(ui.RoleGroup, locales.NotebookStorageSection())
 		if !ok {
 			t.Fatalf("width %v: missing Notebook group", w)
 		}

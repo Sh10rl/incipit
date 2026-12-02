@@ -13527,6 +13527,46 @@ func (msgs Messages) CouldntRestoreBackup() string {
 	return Catalog.Format(msgs.locale, "couldntRestoreBackup", nil)
 }
 
+// CategoryNotebook says "Notebook"
+// in the language the app shows.
+//
+// A category of Settings: notebook storage and backups.
+func CategoryNotebook() string { return In(i18n.Locale()).CategoryNotebook() }
+
+// CategoryNotebook says "Notebook"
+// in the language of msgs.
+//
+// A category of Settings: notebook storage and backups.
+func (msgs Messages) CategoryNotebook() string {
+	return Catalog.Format(msgs.locale, "categoryNotebook", nil)
+}
+
+// CategoryNotebookDescription says "Manage where your notebook is stored and restore backups."
+// in the language the app shows.
+func CategoryNotebookDescription() string { return In(i18n.Locale()).CategoryNotebookDescription() }
+
+// CategoryNotebookDescription says "Manage where your notebook is stored and restore backups."
+// in the language of msgs.
+func (msgs Messages) CategoryNotebookDescription() string {
+	return Catalog.Format(msgs.locale, "categoryNotebookDescription", nil)
+}
+
+// NotebookStorageSection says "Storage & Backups"
+// in the language the app shows.
+//
+// Section heading under Notebook settings for folder location and automatic
+// backups.
+func NotebookStorageSection() string { return In(i18n.Locale()).NotebookStorageSection() }
+
+// NotebookStorageSection says "Storage & Backups"
+// in the language of msgs.
+//
+// Section heading under Notebook settings for folder location and automatic
+// backups.
+func (msgs Messages) NotebookStorageSection() string {
+	return Catalog.Format(msgs.locale, "notebookStorageSection", nil)
+}
+
 // NotebookLocation says "Notebook Folder"
 // in the language the app shows.
 func NotebookLocation() string { return In(i18n.Locale()).NotebookLocation() }
