@@ -31,10 +31,12 @@ func (el *Element) paint(p *ui.Painter, r ui.Rect, focused bool) {
 	if el.roomsMoving {
 		p.AnimationFrame()
 	}
-	if el.settle(pl, true) {
+	if el.acrossMoving = el.settle(pl, true); el.acrossMoving {
 		p.AnimationFrame()
 	}
-	el.previewGesture(pl)
+	if el.stepGestureScroll(pl, now) {
+		p.AnimationFrame()
+	}
 	if el.viewMoving = el.stepViewport(now, animate); el.viewMoving {
 		p.AnimationFrame()
 	}
@@ -43,7 +45,11 @@ func (el *Element) paint(p *ui.Painter, r ui.Rect, focused bool) {
 	if el.leftBand() {
 		pl = el.relayout()
 		el.settleRooms(pl, now, true, animate)
+		if g := el.textGesture(); g != nil && g.moved {
+			g.syncPage()
+		}
 	}
+	el.previewGesture(pl)
 	if !el.glide.Moving() {
 		el.revealing = false
 		el.scrollUnit = 0
@@ -51,7 +57,7 @@ func (el *Element) paint(p *ui.Painter, r ui.Rect, focused bool) {
 	t := el.Theme
 	ox, oy := r.X+el.column, r.Y+el.Top-el.offset()
 	el.textMoving = el.glide.Moving() || el.wheel.Moving() || el.overscroll.Offset() != 0 ||
-		(el.textPainted && abs32(el.textX-ox) > 0.01)
+		el.acrossMoving || (el.textPainted && abs32(el.textX-ox) > 0.01)
 	el.textX, el.textPainted = ox, true
 	if el.textMoving {
 		// The frame after it stops paints it at rest, on whole pixels.
@@ -105,16 +111,21 @@ func (el *Element) paint(p *ui.Painter, r ui.Rect, focused bool) {
 		p.AnimationFrame()
 	}
 	el.paintDecos(p, pl, paints, ox, oy, top, bottom, now, animate)
-	// The selection's text glides beneath the text; a drag places it
-	// directly, so it follows the pointer and glides on from there. What
-	// else it covers is painted as every paint is.
-	rows := el.selection.Step(selectionRows(pl, paints), now, selectionFollow, animate && el.textGesture() == nil)
+	// The selection's text glides beneath the text; a drag and sideways
+	// scrolling place it directly, so it follows the pointer and scrolled
+	// text and glides on from there. What else it covers is painted as every
+	// paint is.
+	acrossChanged := el.acrossDirty
+	el.acrossDirty = false
+	rows := el.selection.Step(selectionRows(pl, paints), now, selectionFollow, animate && el.textGesture() == nil && !acrossChanged)
 	if el.selection.Moving() {
 		p.AnimationFrame()
 	}
 	wash := t.Prose.Selection.Alpha(el.selection.Opacity())
 	for _, row := range rows {
-		p.Fill(ui.Rect{X: ox + row.X, Y: oy + row.Y, W: row.W, H: row.H}, wash, 2)
+		if clippedRow, ok := clipSelectionRow(pl, row); ok {
+			p.Fill(ui.Rect{X: ox + clippedRow.X, Y: oy + clippedRow.Y, W: clippedRow.W, H: clippedRow.H}, wash, 2)
+		}
 	}
 	el.paintDecoLines(p, ox, oy, now, animate)
 	for _, su := range shown {
@@ -150,6 +161,17 @@ func (el *Element) paint(p *ui.Painter, r ui.Rect, focused bool) {
 	}
 	el.paintSuggestionHint(p, r, ox, oy, focused)
 	el.paintGuides(p, r, ox, oy)
+}
+
+func clipSelectionRow(pl *pageLayout, row ui.Rect) (ui.Rect, bool) {
+	if pl == nil {
+		return row, true
+	}
+	u, _ := pl.unitAtY(row.Y + row.H/2)
+	if u == nil || row.Y+row.H <= u.y || row.Y >= u.bottom() {
+		return row, true
+	}
+	return clipRectX(u, row)
 }
 
 func (el *Element) paintSuggestionHint(p *ui.Painter, view ui.Rect, ox, oy float32, focused bool) {
@@ -208,7 +230,7 @@ func (el *Element) paintCaretInView(p *ui.Painter, r ui.Rect, focused bool) {
 	// The caret is drawn over the page at the page's offset: it is drawn
 	// again as long as either moves, or it stays where the page was as
 	// the page's glide runs on after the caret's ends.
-	if el.stepCaret(ed.layout, now, animate) || el.viewMoving {
+	if el.stepCaret(ed.layout, now, animate) || el.viewMoving || el.acrossMoving {
 		p.AnimationFrame()
 	}
 	sel := el.shownSelection()

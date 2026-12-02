@@ -47,11 +47,37 @@ func (tableKind) cover(u *unitLayout, s *surfaceLayout) (ui.Rect, bool) {
 }
 
 func (tableKind) settle(el *Element, u *unitLayout, frame bool) bool {
-	return table.Kind{}.Settle(el.tableHost(), el.tableUnit(u), frame)
+	var prev float32
+	if u.table != nil {
+		prev = u.table.Scroll()
+	}
+	moving := table.Kind{}.Settle(el.tableHost(), el.tableUnit(u), frame)
+	if frame && u.table != nil && u.table.Scroll() != prev {
+		el.acrossDirty = true
+	}
+	return moving
 }
 
 func (tableKind) wheel(el *Element, u *unitLayout, x, y float32, ev ui.InputEvent, dx float32) bool {
-	return table.Kind{}.Wheel(el.tableHost(), el.tableUnit(u), x, y, ev, dx)
+	var k table.Kind
+	if !k.Wheel(el.tableHost(), el.tableUnit(u), x, y, ev, dx) {
+		return false
+	}
+	el.acrossDirty = true
+	return true
+}
+
+func (tableKind) canPan(el *Element, u *unitLayout, dir float32) bool {
+	return table.Kind{}.CanPan(el.tableHost(), el.tableUnit(u), dir)
+}
+
+func (tableKind) pan(el *Element, u *unitLayout, dx float32) bool {
+	var k table.Kind
+	if !k.Pan(el.tableHost(), el.tableUnit(u), dx) {
+		return false
+	}
+	el.acrossDirty = true
+	return true
 }
 
 func (tableKind) reveal(el *Element, pc place, now time.Time) {
@@ -60,6 +86,13 @@ func (tableKind) reveal(el *Element, pc place, now time.Time) {
 	}
 	caretX := pc.surface.caretRect(pc.stop.u).X
 	table.Kind{}.Reveal(el.tableHost(), el.tableUnit(pc.unit), surfaceTableView(el, pc.surface), caretX, now)
+}
+
+func (tableKind) revealCells(el *Element, u *unitLayout, cells doc.CellRange, now time.Time) {
+	if cells.WholeRows {
+		return
+	}
+	table.Kind{}.RevealCell(el.tableHost(), el.tableUnit(u), cells.Head, now)
 }
 
 func (tableKind) controls(el *Element, u *unitLayout) []control {

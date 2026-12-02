@@ -173,10 +173,13 @@ type Element struct {
 	// glide never starts after the time it is next stepped at.
 	frameNow time.Time
 	// viewMoving is whether the page's offset still moves (stepViewport),
-	// which the caret drawn over the page moves with.
-	viewMoving  bool
-	animate     bool
-	roomsMoving bool
+	// which the caret drawn over the page moves with; acrossMoving and
+	// acrossDirty track sideways motion in overflowing units.
+	viewMoving   bool
+	acrossMoving bool
+	acrossDirty  bool
+	animate      bool
+	roomsMoving  bool
 	// roomsSettled is whether every room of roomsOf stood still after the
 	// last frame, stepped with motion roomsAnimate.
 	roomsSettled bool
@@ -399,7 +402,7 @@ func (el *Element) View(c *ui.Context) {
 						el.viewport = r
 						prevScroll := el.scroll
 						el.paint(p, r, focused)
-						if el.tools.shown && el.viewMoving {
+						if el.tools.shown && (el.viewMoving || el.acrossMoving) {
 							// The selection's tools are placed as the view
 							// is built: while the page moves under them, a
 							// frame that only paints would leave them where
@@ -528,6 +531,7 @@ func (el *Element) handle(ev ui.InputEvent, services ui.Services) bool {
 	case ui.InputLookUp:
 		return el.lookUpAt(ev.X, ev.Y)
 	case ui.InputPointerDown:
+		el.pointer = ui.Point{X: ev.X, Y: ev.Y}
 		x, y := el.toPage(ev.X, ev.Y)
 		if ev.Button == 1 {
 			// A secondary click readies the menu for where it is.

@@ -117,7 +117,7 @@ func panelOf(u *unitLayout) (ui.Rect, bool) {
 		return ui.Rect{}, false
 	}
 	s := u.surfaces[0]
-	return ui.Rect{X: u.x, Y: u.y + s.y - s.inset, W: s.w + 2*s.x, H: s.h + 2*s.inset}, true
+	return ui.Rect{X: u.x, Y: u.y + s.y - s.inset, W: s.w + 2*s.left, H: s.h + 2*s.inset}, true
 }
 
 // boxed is the row filling the box surface s stands in (objectKind.cover)
@@ -140,21 +140,31 @@ func boxed(u *unitLayout, s *surfaceLayout, rg ui.TextInputRange) (decoRow, bool
 
 // clipped are rows as u shows them: within its view, where it has one.
 func clipped(u *unitLayout, rows []decoRow) []decoRow {
-	v := u.view
-	if v.W <= 0 {
+	if u.view.W <= 0 {
 		return rows
 	}
-	from, to := u.x+v.X, u.x+v.X+v.W
 	out := rows[:0:0]
 	for _, r := range rows {
-		x0, x1 := max(r.box.X, from), min(r.box.X+r.box.W, to)
-		if x1 < x0 || x1 == x0 && r.box.W > 0 {
-			continue
+		if box, ok := clipRectX(u, r.box); ok {
+			r.box = box
+			out = append(out, r)
 		}
-		r.box.X, r.box.W = x0, x1-x0
-		out = append(out, r)
 	}
 	return out
+}
+
+// clipRectX clips r horizontally to u's visible view when u scrolls across.
+func clipRectX(u *unitLayout, r ui.Rect) (ui.Rect, bool) {
+	if u == nil || u.view.W <= 0 {
+		return r, true
+	}
+	from, to := u.x+u.view.X, u.x+u.view.X+u.view.W
+	x0, x1 := max(r.X, from), min(r.X+r.W, to)
+	if x1 < x0 || x1 == x0 && r.W > 0 {
+		return ui.Rect{}, false
+	}
+	r.X, r.W = x0, x1-x0
+	return r, true
 }
 
 // blockOutline is the outline around a block object drawing r (in its

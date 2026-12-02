@@ -59,8 +59,15 @@ type objectKind interface {
 	// wheel scrolls it by dx across at the page point x, y, by hand, and
 	// reports whether it took the wheel.
 	wheel(el *Element, u *unitLayout, x, y float32, ev ui.InputEvent, dx float32) bool
+	// canPan reports whether u can scroll further across in dir.
+	canPan(el *Element, u *unitLayout, dir float32) bool
+	// pan shifts u's horizontal scroll directly by dx and reports whether
+	// the scroll changed.
+	pan(el *Element, u *unitLayout, dx float32) bool
 	// reveal brings the caret, at pc in it, into view within it.
 	reveal(el *Element, pc place, now time.Time)
+	// revealCells brings a cell selection's head into view within u.
+	revealCells(el *Element, u *unitLayout, cells doc.CellRange, now time.Time)
 	// anchor is how far the place it holds under the pointer moved from
 	// was, drawn at wasY, to u, as the page is laid out again: the page
 	// scrolls by it, so the place stays put.
@@ -92,7 +99,10 @@ func (baseKind) chrome(*Element, *ui.Painter, *unitLayout, float32, float32) boo
 func (baseKind) wheel(*Element, *unitLayout, float32, float32, ui.InputEvent, float32) bool {
 	return false
 }
-func (baseKind) reveal(*Element, place, time.Time) {}
+func (baseKind) canPan(*Element, *unitLayout, float32) bool                  { return false }
+func (baseKind) pan(*Element, *unitLayout, float32) bool                     { return false }
+func (baseKind) reveal(*Element, place, time.Time)                           {}
+func (baseKind) revealCells(*Element, *unitLayout, doc.CellRange, time.Time) {}
 func (baseKind) anchor(*Element, *unitLayout, float32, *unitLayout) (float32, bool) {
 	return 0, false
 }

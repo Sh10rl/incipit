@@ -232,3 +232,81 @@ func TestACellRangeFillsItsCells(t *testing.T) {
 		}
 	}
 }
+
+func TestWideTableKeyboardCellSelectionRevealsHeadColumn(t *testing.T) {
+	var cells []string
+	for range 10 {
+		cells = append(cells, "Superlongwordthatneverbreaks")
+	}
+	el, tbl := tablePage(t, 1, 10, cells...)
+	tt := ui.NewTester(el.View, 900, 420)
+	el.Focus()
+	tt.Frame()
+	tt.Advance(time.Second)
+	tt.Frame()
+
+	initial := tbl().table.Scroll()
+	if initial <= 0 {
+		t.Fatalf("initial table scroll = %v, want > 0", initial)
+	}
+	for range 36 {
+		el.handle(ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyLeft, Mods: ui.Shift, Time: tt.Now()}, ui.Services{})
+		tt.Frame()
+		tt.Advance(30 * time.Millisecond)
+	}
+	tt.Advance(time.Second)
+	tt.Frame()
+	sel := el.Editor.Selection()
+	if sel.Kind != doc.SelectCells || sel.Cells.Head.Column >= 8 {
+		t.Fatalf("after Shift+Left across cells, sel = %+v", sel)
+	}
+	u := tbl()
+	if after := u.table.Scroll(); after >= initial {
+		t.Fatalf("table scroll did not reveal leftward head cell: before=%v after=%v", initial, after)
+	}
+	headRect := u.table.CellRect(sel.Cells.Head)
+	if headRect.X < u.box.X || headRect.X+headRect.W > u.box.X+u.box.W {
+		t.Fatalf("head column rect %v outside table view %v", headRect, u.box)
+	}
+}
+
+func TestWideTableDragSelectionPastEdgeScrollsAcross(t *testing.T) {
+	var cells []string
+	for range 10 {
+		cells = append(cells, "Superlongwordthatneverbreaks")
+	}
+	el, tbl := tablePage(t, 1, 10, cells...)
+	tt := ui.NewTester(el.View, 900, 420)
+	el.Focus()
+	tt.Frame()
+	tt.Advance(time.Second)
+	tt.Frame()
+
+	u := tbl()
+	initial := u.table.Scroll()
+	if initial <= 0 {
+		t.Fatalf("initial table scroll = %v, want > 0", initial)
+	}
+	yCell := el.Top + u.y + u.box.Y + u.box.H/2
+	xRight := el.column + u.x + u.box.X + u.box.W - 30
+	xPastLeft := el.column + u.x + u.box.X - 60
+
+	el.handle(ui.InputEvent{Kind: ui.InputPointerDown, Button: 0, X: xRight, Y: yCell, Clicks: 1, Time: tt.Now()}, ui.Services{})
+	el.handle(ui.InputEvent{Kind: ui.InputPointerMove, X: xPastLeft, Y: yCell, Time: tt.Now()}, ui.Services{})
+	tt.Frame()
+	for range 80 {
+		tt.Advance(25 * time.Millisecond)
+	}
+	el.handle(ui.InputEvent{Kind: ui.InputPointerUp, Button: 0, X: xPastLeft, Y: yCell, Time: tt.Now()}, ui.Services{})
+	tt.Frame()
+	tt.Advance(time.Second)
+	tt.Frame()
+
+	u = tbl()
+	if after := u.table.Scroll(); after >= initial {
+		t.Fatalf("table scroll after dragging past left edge = %v, want < %v", after, initial)
+	}
+	if sel := el.Editor.Selection(); sel.Kind != doc.SelectCells || sel.Cells.Head.Column >= sel.Cells.Anchor.Column {
+		t.Fatalf("table cell selection did not extend leftward: %+v", sel)
+	}
+}

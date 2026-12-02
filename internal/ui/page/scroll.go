@@ -75,6 +75,70 @@ func (el *Element) scrollRange(pl *pageLayout) (float32, float32) {
 	return 0, max(0, el.Top+pl.height+el.Bottom-el.viewport.H)
 }
 
+func (el *Element) canPanAcross(u *unitLayout, dir float32) bool {
+	if u == nil {
+		return false
+	}
+	if u.kind != nil {
+		return u.kind.canPan(el, u, dir)
+	}
+	return el.canPanCode(u, dir)
+}
+
+func (el *Element) panAcross(u *unitLayout, dx float32) bool {
+	if u == nil {
+		return false
+	}
+	if u.kind != nil {
+		return u.kind.pan(el, u, dx)
+	}
+	return el.panCode(u, dx)
+}
+
+func (el *Element) canPanVertical(pl *pageLayout, dir float32) bool {
+	if pl == nil || el.viewport.H <= 0 || dir == 0 {
+		return false
+	}
+	low, high := el.scrollRange(pl)
+	return dir < 0 && el.scroll > low || dir > 0 && el.scroll < high
+}
+
+func (el *Element) panVertical(pl *pageLayout, dy float32) bool {
+	if pl == nil || el.viewport.H <= 0 || dy == 0 {
+		return false
+	}
+	low, high := el.scrollRange(pl)
+	next := max(low, min(el.scroll+dy, high))
+	if next == el.scroll {
+		return false
+	}
+	el.glide.Cancel()
+	el.wheel.Cancel()
+	el.overscroll.Reset()
+	el.scrollUnit = 0
+	el.revealing = false
+	el.scroll = next
+	return true
+}
+
+func (el *Element) revealSelectionAcross(pl *pageLayout, now time.Time) {
+	if pl == nil {
+		return
+	}
+	sel := el.Editor.Selection()
+	if sel.Kind == doc.SelectCells {
+		if u := pl.unitOf(sel.Cells.Table); u != nil && u.kind != nil {
+			u.kind.revealCells(el, u, sel.Cells, now)
+		}
+		return
+	}
+	if pc, ok := pl.lookup(sel.Head); ok && pc.unit.kind != nil {
+		pc.unit.kind.reveal(el, pc, now)
+	} else if ok {
+		el.revealAcross(pc, now)
+	}
+}
+
 // follow keeps the caret's line in view by one rule: the page moves for
 // what the writer does, never on its own. It reveals the line after an
 // intent, a resize or a change of mode; typewriter mode centers it. What
@@ -101,11 +165,7 @@ func (el *Element) follow(pl *pageLayout, now time.Time) {
 	el.scrollUnit = 0
 	// A reveal takes the view from the wheel's notches still on their way.
 	el.wheel.Cancel()
-	if pc, ok := pl.lookup(ed.Selection().Head); ok && pc.unit.kind != nil {
-		pc.unit.kind.reveal(el, pc, now)
-	} else if ok {
-		el.revealAcross(pc, now)
-	}
+	el.revealSelectionAcross(pl, now)
 	el.revealCaret(pl, now)
 }
 
@@ -115,7 +175,26 @@ func (el *Element) revealCaret(pl *pageLayout, now time.Time) {
 	if el.viewport.H <= 0 {
 		return
 	}
-	r, ok := pl.caretBox(el.Editor.Selection().Head, el.Editor.metrics)
+	var r ui.Rect
+	var ok bool
+	sel := el.Editor.Selection()
+	if sel.Kind == doc.SelectCells {
+		if u := pl.unitOf(sel.Cells.Table); u != nil && u.table != nil {
+			if sel.Cells.WholeColumns {
+				r, ok = ui.Rect{Y: u.y + u.box.Y, H: u.box.H}, true
+			} else if rows, cols := len(u.table.Rows()), len(u.table.Columns()); rows > 0 && cols > 0 {
+				cc := doc.CellCoord{
+					Row:    max(0, min(sel.Cells.Head.Row, rows-1)),
+					Column: max(0, min(sel.Cells.Head.Column, cols-1)),
+				}
+				r = u.table.CellRect(cc)
+				r.Y += u.y
+				ok = true
+			}
+		}
+	} else {
+		r, ok = pl.caretBox(sel.Head, el.Editor.metrics)
+	}
 	if !ok {
 		return
 	}

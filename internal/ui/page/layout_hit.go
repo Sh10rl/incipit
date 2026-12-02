@@ -11,9 +11,9 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-func (pl *pageLayout) hit(x, y float32) (vocab.Place, bool) {
-	if len(pl.units) == 0 {
-		return vocab.Place{}, false
+func (pl *pageLayout) unitAtY(y float32) (*unitLayout, float32) {
+	if pl == nil || len(pl.units) == 0 {
+		return nil, y
 	}
 	// The unit under y, or the nearest across the gap y falls in.
 	var u *unitLayout
@@ -35,6 +35,14 @@ func (pl *pageLayout) hit(x, y float32) (vocab.Place, bool) {
 	}
 	if y < u.y {
 		y = u.y
+	}
+	return u, y
+}
+
+func (pl *pageLayout) hit(x, y float32) (vocab.Place, bool) {
+	u, y := pl.unitAtY(y)
+	if u == nil {
+		return vocab.Place{}, false
 	}
 	if v := u.view; v.W > 0 {
 		// Past what the unit shows, a point is read at its edge.

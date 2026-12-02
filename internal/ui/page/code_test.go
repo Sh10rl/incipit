@@ -316,3 +316,185 @@ func TestAnUnlabeledCodeBlockShowsAVirtualLanguageHint(t *testing.T) {
 	render("code-virtual-hint-dark", theme.Starfield)
 	render("code-virtual-hint-light", theme.Daybreak)
 }
+
+func scrolledCodePage(t *testing.T, fence, text string) (*Element, *ui.Tester, func() *unitLayout) {
+	t.Helper()
+	el := newElement(t)
+	write(el, fence)
+	el.Editor.Do(vocab.Paste{Text: text}, time.Unix(300, 0))
+	tt := ui.NewTester(el.View, 900, 360)
+	el.Focus()
+	tt.Frame()
+	tt.Advance(time.Second)
+	tt.Frame()
+	code := func() *unitLayout {
+		for _, u := range el.Editor.layout.units {
+			if u.pres.Group == profile.GroupCode {
+				return u
+			}
+		}
+		t.Fatal("no code unit")
+		return nil
+	}
+	return el, tt, code
+}
+
+func TestDragSelectionPastCodeBlockEdgeScrollsAcross(t *testing.T) {
+	longLine := `RUN --mount=type=cache,target=/cache <<EOF echo "hello $USER" && cat /etc/os-release && echo "trailing-long-segment-to-scroll-far-right-1234567890"`
+	el, tt, code := scrolledCodePage(t, "```", longLine)
+
+	u := code()
+	sc := el.codeScroll(u, false)
+	if sc == nil || sc.X <= 0 {
+		t.Fatalf("after paste, code scroll = %+v, want scrolled right", sc)
+	}
+	scrolledRight := sc.X
+	s := u.surfaces[0]
+	line2 := s.layout.Lines()[1]
+	yLine2 := el.Top + u.y + s.y + line2.Rect.Y + line2.Rect.H/2
+	xStart := el.column + u.x + u.view.X + 220
+	xPastLeft := el.column + u.x + u.view.X - 60
+
+	el.handle(ui.InputEvent{Kind: ui.InputPointerDown, Button: 0, X: xStart, Y: yLine2, Clicks: 1, Time: tt.Now()}, ui.Services{})
+	el.handle(ui.InputEvent{Kind: ui.InputPointerMove, X: xPastLeft, Y: yLine2, Time: tt.Now()}, ui.Services{})
+	tt.Frame()
+	for range 80 {
+		tt.Advance(20 * time.Millisecond)
+		if el.codeScroll(code(), false).X == 0 {
+			break
+		}
+	}
+	tt.Advance(time.Second)
+	if got := el.codeScroll(code(), false).X; got != 0 {
+		t.Fatalf("after dragging past left edge, code scroll = %v, want 0 (started at %v)", got, scrolledRight)
+	}
+	if tt.FramePending() {
+		t.Fatal("drag auto-scroll kept requesting frames after reaching left bound")
+	}
+	// Dragging past the right edge while still held scrolls back right.
+	xPastRight := el.column + u.x + u.view.X + u.view.W + 60
+	el.handle(ui.InputEvent{Kind: ui.InputPointerMove, X: xPastRight, Y: yLine2, Time: tt.Now()}, ui.Services{})
+	tt.Frame()
+	for range 80 {
+		tt.Advance(20 * time.Millisecond)
+	}
+	if got := el.codeScroll(code(), false).X; got <= 0 {
+		t.Fatalf("after dragging past right edge, code scroll = %v, want > 0", got)
+	}
+	el.handle(ui.InputEvent{Kind: ui.InputPointerUp, Button: 0, X: xPastRight, Y: yLine2, Time: tt.Now()}, ui.Services{})
+	tt.Frame()
+	tt.Advance(time.Second)
+	if sel := el.Editor.Selection(); sel.IsCollapsed() || sel.Head.Pos.Offset <= sel.Anchor.Pos.Offset {
+		t.Fatalf("selection after bidirectional edge drag = %+v, want head past anchor", sel)
+	}
+}
+
+func TestDragOntoShorterLineRevealsHeadAcross(t *testing.T) {
+	longLine := `RUN --mount=type=cache,target=/cache <<EOF echo "hello $USER" && cat /etc/os-release && echo "trailing-long-segment-1234567890"`
+	el, tt, code := scrolledCodePage(t, "```", longLine)
+
+	u := code()
+	sc := el.codeScroll(u, false)
+	if sc == nil || sc.X <= 0 {
+		t.Fatalf("code scroll = %+v, want > 0", sc)
+	}
+	// Plain click near the end should not reveal horizontally (Glance stays put).
+	s := u.surfaces[0]
+	ox, oy := u.origin(s)
+	rEnd := s.caretRect(s.u16Of(len(longLine)-5, 0))
+	clickX, clickY := el.column+ox+rEnd.X, el.Top+oy+rEnd.Y+rEnd.H/2
+	scrolledBeforeClick := sc.X
+	el.handle(ui.InputEvent{Kind: ui.InputPointerDown, Button: 0, X: clickX, Y: clickY, Clicks: 1, Time: tt.Now()}, ui.Services{})
+	el.handle(ui.InputEvent{Kind: ui.InputPointerUp, Button: 0, X: clickX, Y: clickY, Time: tt.Now()}, ui.Services{})
+	tt.Frame()
+	tt.Advance(time.Second)
+	if got := el.codeScroll(code(), false).X; got != scrolledBeforeClick {
+		t.Fatalf("plain click changed code scroll from %v to %v", scrolledBeforeClick, got)
+	}
+
+	// Drag onto the shorter line 1 (opening fence, whose end is off-screen left)
+	// and release immediately without dwelling past the edge: release reveals head.
+	line1 := s.layout.Lines()[0]
+	yLine1 := el.Top + u.y + s.y + line1.Rect.Y + line1.Rect.H/2
+	xInView := el.column + u.x + u.view.X + 80
+	el.handle(ui.InputEvent{Kind: ui.InputPointerDown, Button: 0, X: xInView, Y: clickY, Clicks: 1, Time: tt.Now()}, ui.Services{})
+	el.handle(ui.InputEvent{Kind: ui.InputPointerMove, X: xInView, Y: yLine1, Time: tt.Now()}, ui.Services{})
+	el.handle(ui.InputEvent{Kind: ui.InputPointerUp, Button: 0, X: xInView, Y: yLine1, Time: tt.Now()}, ui.Services{})
+	tt.Frame()
+	tt.Advance(time.Second)
+	tt.Frame()
+	if got := el.codeScroll(code(), false).X; got != 0 {
+		t.Fatalf("drag release onto off-screen fence left code scroll = %v, want 0", got)
+	}
+}
+
+func TestCodeRevealAcrossUsesViewCoordinatesAndWholeSelectionPanelWidth(t *testing.T) {
+	longLine := strings.Repeat("abcdefghij", 15)
+	el, _, codeFn := scrolledCodePage(t, "```go", longLine)
+
+	code := codeFn()
+	sc := el.codeScroll(code, true)
+	panelRect, ok := panelOf(code)
+	wantW := code.surfaces[0].w + 2*code.surfaces[0].left
+	if !ok || panelRect.W != wantW {
+		t.Fatalf("scrolled panelOf = %v (ok=%v), want full panel width %v", panelRect, ok, wantW)
+	}
+
+	// With scroll at 0 and caret inside u.view.W - 2*Body - margin, revealAcross
+	// must not trigger a premature scroll just because s.left was added.
+	sc.X = 0
+	sc.Glide.Cancel()
+	placeAcross(code, 0)
+	s := code.surfaces[0]
+	room := el.Editor.metrics.Body * 2
+	const margin = 8
+	chosenOff := -1
+	for off := 1; off <= len(longLine); off++ {
+		cr := s.caretRect(s.u16Of(off, 0))
+		if cr.X+room+margin <= code.view.W && s.left+cr.X+room+margin > code.view.W {
+			chosenOff = off
+			break
+		}
+	}
+	if chosenOff < 0 {
+		t.Fatal("could not find offset in the s.left boundary band")
+	}
+	pos := el.Editor.Selection().Head.Pos
+	pos.Offset = chosenOff
+	el.Editor.Do(vocab.Place{Stop: doc.CaretAt(pos)}, time.Unix(400, 0))
+	el.follow(el.relayout(), time.Unix(401, 0))
+	if sc.Glide.Moving() || sc.X != 0 {
+		t.Fatalf("revealAcross scrolled at offset %d inside view.W=%v: sc.X=%v moving=%v", chosenOff, code.view.W, sc.X, sc.Glide.Moving())
+	}
+}
+
+func TestSelectionToolsFollowHorizontalScroll(t *testing.T) {
+	longLine := strings.Repeat("token ", 30)
+	el, tt, code := scrolledCodePage(t, "```", longLine)
+
+	for range 50 {
+		el.Editor.Do(vocab.Move{Unit: vocab.ByGrapheme, Dir: vocab.Backward}, tt.Now())
+		tt.Frame()
+	}
+	for range 8 {
+		el.Editor.Do(vocab.Move{Unit: vocab.ByGrapheme, Dir: vocab.Backward, Extend: true}, tt.Now())
+		tt.Frame()
+	}
+	rest(tt)
+	strongBefore, ok := tt.Find("Strong")
+	if !ok {
+		t.Fatalf("selection tools did not appear: %v", tt.Texts())
+	}
+	sc := el.codeScroll(code(), true)
+	sc.Glide.To(sc.X, max(0, sc.X-120), tt.Now())
+	tt.Frame()
+	tt.Advance(time.Second)
+	tt.Frame()
+	strongAfter, ok := tt.Find("Strong")
+	if !ok {
+		t.Fatal("selection tools disappeared after horizontal glide")
+	}
+	if strongAfter.X <= strongBefore.X {
+		t.Fatalf("selection tools X stayed at %v (before %v) after gliding left", strongAfter.X, strongBefore.X)
+	}
+}

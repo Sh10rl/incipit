@@ -3,6 +3,7 @@ package table
 import (
 	"time"
 
+	"github.com/caelyreth/incipit/internal/editor/doc"
 	"github.com/caelyreth/incipit/internal/ui/components"
 	"github.com/caelyreth/incipit/internal/ui/motion"
 	"github.com/egoist/mygo/ui"
@@ -177,26 +178,66 @@ func (Kind) Wheel(h Host, u *Unit, x, y float32, ev ui.InputEvent, dx float32) b
 	return true
 }
 
+// CanPan reports whether a wide table can scroll further across in dir.
+func (Kind) CanPan(h Host, u *Unit, dir float32) bool {
+	if u.Table == nil {
+		return false
+	}
+	return h.Scroll(u.Pres.Unit, false).CanPan(dir, u.Table.overflow)
+}
+
+// Pan shifts a table's horizontal scroll directly by dx, stopping any
+// wheel or glide animation, and reports whether the scroll changed.
+func (Kind) Pan(h Host, u *Unit, dx float32) bool {
+	t := u.Table
+	if t == nil {
+		return false
+	}
+	ts := h.Scroll(u.Pres.Unit, true)
+	if !ts.Pan(dx, t.overflow) {
+		return false
+	}
+	t.scrollTo(u, ts.X)
+	return true
+}
+
 // Reveal glides a table the caret is in across, as far as brings
 // the caret's cell into view clear of the fades at its edges (Over), or,
 // in a cell wider than that, the caret.
 func (Kind) Reveal(h Host, u *Unit, s Surface, caretX float32, now time.Time) {
-	if u.Table == nil || u.Table.overflow <= 0 {
+	t := u.Table
+	if t == nil || t.overflow <= 0 {
 		return
 	}
-	t := u.Table
 	if s.Index >= len(t.cells) || t.cells[s.Index].Row < 0 {
 		return
 	}
-	ts := h.Scroll(u.Pres.Unit, true)
 	// Across the grid, from what the table shows.
-	m := h.Metrics()
-	reach := m.Line()
-	c := t.cells[s.Index].Column
-	from, w := t.columns[c]-reach, t.widths[c]+2*reach
+	from, w := t.columnBand(h, t.cells[s.Index].Column)
 	if w > u.Box.W {
+		reach := h.Metrics().Line()
 		from, w = t.base[s.Index]-t.left+caretX-reach, 2*reach
 	}
+	t.revealBand(h, u, from, w, now)
+}
+
+// RevealCell glides a wide table across so cell cc's column stands in view.
+func (Kind) RevealCell(h Host, u *Unit, cc doc.CellCoord, now time.Time) {
+	t := u.Table
+	if t == nil || t.overflow <= 0 || cc.Column < 0 || cc.Column >= len(t.columns) {
+		return
+	}
+	from, w := t.columnBand(h, cc.Column)
+	t.revealBand(h, u, from, w, now)
+}
+
+func (t *Layout) columnBand(h Host, col int) (float32, float32) {
+	reach := h.Metrics().Line()
+	return t.columns[col] - reach, t.widths[col] + 2*reach
+}
+
+func (t *Layout) revealBand(h Host, u *Unit, from, w float32, now time.Time) {
+	ts := h.Scroll(u.Pres.Unit, true)
 	target, changed := motion.Reveal(ts.X, u.Box.W, from, w, false, false)
 	if !changed {
 		return

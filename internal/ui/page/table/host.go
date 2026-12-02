@@ -151,6 +151,35 @@ type Scroll struct {
 	Wheel motion.Wheel
 }
 
+// CanPan reports whether a scroll state bounded by [0, limit] can pan further in dir.
+func (s *Scroll) CanPan(dir, limit float32) bool {
+	if limit <= 0 || dir == 0 {
+		return false
+	}
+	var cur float32
+	if s != nil {
+		cur = s.X
+	}
+	return dir < 0 && cur > 0 || dir > 0 && cur < limit
+}
+
+// Pan shifts s directly by dx within [0, limit], stopping active wheel or glide
+// motion, and reports whether s.X changed.
+func (s *Scroll) Pan(dx, limit float32) bool {
+	if s == nil || limit <= 0 || dx == 0 {
+		return false
+	}
+	next := max(0, min(s.X+dx, limit))
+	if next == s.X {
+		return false
+	}
+	s.Glide.Cancel()
+	s.Wheel.Cancel()
+	s.Over.Reset()
+	s.X = next
+	return true
+}
+
 // Host is the page surface capability required by table controls, motion, and painting.
 type Host interface {
 	Theme() theme.Theme

@@ -34,8 +34,10 @@ func (el *Element) settleAcross(u *unitLayout, frame bool) bool {
 		placeAcross(u, 0)
 		return false
 	}
+	var prev float32
 	moving := false
 	if frame {
+		prev = sc.X - sc.Over.Offset()
 		var scrolling, gliding bool
 		sc.X, scrolling = components.OverscrollPanel.Step(&sc.Wheel, &sc.Over,
 			sc.X, 0, u.across, u.view.W, el.UIFontSize, el.springs.now, el.springs.animate)
@@ -43,7 +45,11 @@ func (el *Element) settleAcross(u *unitLayout, frame bool) bool {
 		moving = scrolling || gliding
 	}
 	sc.X = max(0, min(sc.X, u.across))
-	placeAcross(u, sc.X-sc.Over.Offset())
+	offset := sc.X - sc.Over.Offset()
+	if frame && offset != prev {
+		el.acrossDirty = true
+	}
+	placeAcross(u, offset)
 	return moving
 }
 
@@ -54,6 +60,26 @@ func placeAcross(u *unitLayout, x float32) {
 			s.x = s.left - x
 		}
 	}
+}
+
+// canPanCode reports whether u can scroll further across in dir.
+func (el *Element) canPanCode(u *unitLayout, dir float32) bool {
+	return el.codeScroll(u, false).CanPan(dir, u.across)
+}
+
+// panCode shifts u's horizontal scroll directly by dx, stopping any wheel
+// or glide animation, and reports whether the scroll changed.
+func (el *Element) panCode(u *unitLayout, dx float32) bool {
+	if u.across <= 0 || dx == 0 {
+		return false
+	}
+	sc := el.codeScroll(u, true)
+	if !sc.Pan(dx, u.across) {
+		return false
+	}
+	placeAcross(u, sc.X)
+	el.acrossDirty = true
+	return true
 }
 
 // wheelCode scrolls a code block wider than its panel across by dx, by
@@ -67,6 +93,7 @@ func (el *Element) wheelCode(u *unitLayout, x, y float32, ev ui.InputEvent, dx f
 	sc.Glide.Cancel()
 	sc.X = components.OverscrollPanel.Scroll(&sc.Wheel, &sc.Over, sc.X, dx, 0, u.across, u.view.W, el.UIFontSize, ev)
 	placeAcross(u, sc.X-sc.Over.Offset())
+	el.acrossDirty = true
 	return true
 }
 
@@ -79,7 +106,7 @@ func (el *Element) revealAcross(pc place, now time.Time) {
 	}
 	sc := el.codeScroll(u, true)
 	room := el.Editor.metrics.Body * 2
-	at := s.left + s.caretRect(pc.stop.u).X
+	at := s.caretRect(pc.stop.u).X
 	target, changed := motion.Reveal(sc.X, u.view.W, at-room, 2*room, false, false)
 	if !changed {
 		return

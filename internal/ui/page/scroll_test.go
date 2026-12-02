@@ -692,3 +692,50 @@ func TestScrollToUnitAndActiveUnitTrackHeadings(t *testing.T) {
 		t.Fatalf("after jumping back to heading 0: scroll=%v active=%d", el.scroll, active())
 	}
 }
+
+func TestDragSelectionPastViewportEdgeScrollsVertically(t *testing.T) {
+	el := newElement(t)
+	for range 40 {
+		typeText(el, "line of text filling the vertical viewport")
+		el.Editor.Do(vocab.Break{}, time.Unix(100, 0))
+	}
+	tt := ui.NewTester(el.View, 900, 220)
+	el.Focus()
+	tt.Frame()
+	tt.Advance(time.Second)
+	tt.Frame()
+
+	el.scroll = 0
+	el.glide.Cancel()
+	tt.Frame()
+	if _, high := el.scrollRange(el.Editor.layout); high <= 100 {
+		t.Fatalf("page scroll high = %v, want > 100", high)
+	}
+
+	xInText := el.column + 40
+	yStart := el.Top + 30
+	yPastBottom := el.viewport.Y + el.viewport.H + 40
+	el.handle(ui.InputEvent{Kind: ui.InputPointerDown, Button: 0, X: xInText, Y: yStart, Clicks: 1, Time: tt.Now()}, ui.Services{})
+	el.handle(ui.InputEvent{Kind: ui.InputPointerMove, X: xInText, Y: yPastBottom, Time: tt.Now()}, ui.Services{})
+	tt.Frame()
+	for range 25 {
+		tt.Advance(25 * time.Millisecond)
+	}
+	scrolledDown := el.ScrollY()
+	if scrolledDown <= 0 {
+		t.Fatalf("scroll after dragging below viewport = %v, want > 0", scrolledDown)
+	}
+
+	// Dragging back above the top edge scrolls back up toward 0.
+	yPastTop := el.viewport.Y - 40
+	el.handle(ui.InputEvent{Kind: ui.InputPointerMove, X: xInText, Y: yPastTop, Time: tt.Now()}, ui.Services{})
+	tt.Frame()
+	for range 60 {
+		tt.Advance(25 * time.Millisecond)
+	}
+	el.handle(ui.InputEvent{Kind: ui.InputPointerUp, Button: 0, X: xInText, Y: yPastTop, Time: tt.Now()}, ui.Services{})
+	tt.Frame()
+	if el.ScrollY() >= scrolledDown {
+		t.Fatalf("scroll after dragging above viewport = %v, want < %v", el.ScrollY(), scrolledDown)
+	}
+}
