@@ -294,12 +294,7 @@ func (s *State) themePickerPanel(
 		Margin(theme.Space04.DIPs(scale), 0, 0, 0).
 		Role(ui.RoleDialog).Label(label)
 	if animate {
-		spring := components.Settle(components.MotionNormal)
-		rise := -theme.Space04.DIPs(scale)
-		panel.Transition(ui.ElementTransition{
-			Animation: &spring, Enter: &ui.Motion{Y: rise, Opacity: 0},
-			Exit: &ui.Motion{Y: rise / 2, Opacity: 0}, ExitDuration: components.MotionQuick,
-		})
+		panel.Transition(components.PopoverTransition(scale))
 	}
 	panel.Children(func() {
 		ui.Column(c).WidthPercent(100).MinWidth(0).Gap(theme.Space08.DIPs(scale)).Children(func() {

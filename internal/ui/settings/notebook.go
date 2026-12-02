@@ -141,12 +141,7 @@ func (s *State) backupsPanel(c *ui.Context, semantic theme.Theme, panel ui.Eleme
 		Margin(theme.Space04.DIPs(scale), 0, 0, 0).
 		Role(ui.RoleDialog).Label(locales.NotebookBackups())
 	if animate {
-		spring := components.Settle(components.MotionNormal)
-		rise := -theme.Space04.DIPs(scale)
-		panel.Transition(ui.ElementTransition{
-			Animation: &spring, Enter: &ui.Motion{Y: rise, Opacity: 0},
-			Exit: &ui.Motion{Y: rise / 2, Opacity: 0}, ExitDuration: components.MotionQuick,
-		})
+		panel.Transition(components.PopoverTransition(scale))
 	}
 	panel.Children(func() {
 		ui.Scroll(c).Key("backups-popover-list").WidthPercent(100).MaxHeight(260*k).

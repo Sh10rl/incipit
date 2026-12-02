@@ -178,7 +178,7 @@ func (s *State) suggestions(c *ui.Context, semantic theme.Theme, in *queryInput,
 	width := field.LayoutBounds().W
 	ui.PopoverBase(c.Key("suggestions"), field, open, func(panel ui.Element) {
 		components.OutlinedSurface(panel, semantic, scale)
-		panel.Width(width).Padding(pad).Margin(pad, 0, 0, 0).
+		panel.AttachedOrigin().Width(width).Padding(pad).Margin(pad, 0, 0, 0).
 			Role(ui.RoleList).Label(locales.Suggestions()).Transition(popTransition(animate))
 		// Only the pointer's moves choose the row under it, so a list the
 		// keys move under a resting pointer keeps their choice.

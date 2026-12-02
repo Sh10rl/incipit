@@ -3,6 +3,7 @@ package components
 import (
 	"time"
 
+	"github.com/caelyreth/incipit/internal/ui/theme"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -119,5 +120,19 @@ func PressSink(el ui.Element, animate bool) {
 		w := max(el.LayoutBounds().W, 1)
 		sink := 1 - min(0.012, rowSink/w)*press
 		el.Scale(sink, sink)
+	}
+}
+
+// PopoverTransition is the enter and exit transition of an attached popover
+// panel: it travels outward from its trigger and tucks back toward it on exit,
+// mirroring automatically when AttachTo flips the panel across its trigger.
+func PopoverTransition(scale float32) ui.ElementTransition {
+	spring := Settle(MotionNormal)
+	rise := -theme.Space04.DIPs(scale)
+	return ui.ElementTransition{
+		Animation:    &spring,
+		Enter:        &ui.Motion{Y: rise, Opacity: 0, Flip: true},
+		Exit:         &ui.Motion{Y: rise / 2, Opacity: 0, Flip: true},
+		ExitDuration: MotionQuick,
 	}
 }
