@@ -212,6 +212,8 @@
   "notebookDamaged": "ノートブックが破損しています",
   "notebookDamagedDescription": "読み込めるバックアップが見つからなかったため、空の状態で開始します。破損したコピーは保持されています。",
   "showInFinder": "Finder に表示",
+  "showInExplorer": "エクスプローラーで表示",
+  "showInFileManager": "ファイルマネージャーで表示",
   "settingsReset": "設定がリセットされました",
   "settingsResetDescription": "ノートブックの内容はそのままです。保存されていた環境設定を読み込めませんでした。",
   "close": "閉じる",

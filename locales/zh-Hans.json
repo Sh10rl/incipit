@@ -212,6 +212,8 @@
   "notebookDamaged": "笔记本文件已损坏",
   "notebookDamagedDescription": "未能读取到任何可用备份，已新建空白笔记本；损坏的副本已保留。",
   "showInFinder": "在访达中显示",
+  "showInExplorer": "在资源管理器中显示",
+  "showInFileManager": "在文件管理器中显示",
   "settingsReset": "设置已重置",
   "settingsResetDescription": "你的笔记本完好无损，但无法读取已保存的偏好设置。",
   "close": "关闭",

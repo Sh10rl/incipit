@@ -56,7 +56,7 @@ func (s *State) notebookSection(c *ui.Context, semantic theme.Theme, sec Section
 				ui.Row(c).MinWidth(0).MaxWidthPercent(100).Wrap().Gap(theme.Space08.DIPs(scale)).AlignItems(ui.Center).Children(func() {
 					components.Button{
 						Key:      "reveal-notebook",
-						Label:    locales.ShowInFinder(),
+						Label:    locales.RevealInFileManager(),
 						Style:    components.SubtleButton,
 						Size:     components.MediumButton,
 						Disabled: (s.NotebookRoot == "" && s.PendingRoot == "") || s.RevealNotebook == nil,

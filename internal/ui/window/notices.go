@@ -97,7 +97,7 @@ func recovered(store *storage.Store) (Notice, bool) {
 	default:
 		return Notice{}, false
 	}
-	notice.Action = locales.ShowInFinder()
+	notice.Action = locales.RevealInFileManager()
 	notice.OnAction = func() { mygo.Shell.ShowItemInFolder(recovery.Damaged) }
 	return notice, true
 }

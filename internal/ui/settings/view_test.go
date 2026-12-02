@@ -73,7 +73,7 @@ func TestNotebookSectionAndBackupsPopover(t *testing.T) {
 			t.Fatalf("missing %q in settings texts: %#v", want, tester.Texts())
 		}
 	}
-	if err := tester.Click(locales.ShowInFinder()); err != nil {
+	if err := tester.Click(locales.RevealInFileManager()); err != nil {
 		t.Fatal(err)
 	}
 	if err := tester.Click(locales.ChooseFolderEllipsis()); err != nil {

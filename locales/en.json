@@ -805,7 +805,15 @@
   "notebookDamagedDescription": "No backup could be read, so it starts empty; the damaged copy is kept.",
   "showInFinder": "Show in Finder",
   "@showInFinder": {
-    "description": "A notice's button: shows the damaged notebook's copy among the files."
+    "description": "macOS label for revealing a file or folder in Finder."
+  },
+  "showInExplorer": "Show in Explorer",
+  "@showInExplorer": {
+    "description": "Windows label for revealing a file or folder in File Explorer."
+  },
+  "showInFileManager": "Show in File Manager",
+  "@showInFileManager": {
+    "description": "Linux and other platforms label for revealing a file or folder in the file manager."
   },
   "settingsReset": "Settings were reset",
   "@settingsReset": {

@@ -466,7 +466,7 @@ func (a *AppState) runExport() {
 			}
 			a.closeExport()
 			a.Notices.Post(Notice{Kind: NoticeSuccess, Title: locales.Exported(job.name), Description: shownPath(top),
-				Action: locales.ShowInFinder(), OnAction: func() { mygo.Shell.ShowItemInFolder(top) }})
+				Action: locales.RevealInFileManager(), OnAction: func() { mygo.Shell.ShowItemInFolder(top) }})
 		})
 	}()
 }

@@ -33,7 +33,7 @@ func (s *State) appearanceSections() []sectionInfo {
 	}
 	notebookWords := locales.Notebook() + " " + locales.NotebookLocation() + " " +
 		locales.NotebookLocationDescription() + " " + locales.NotebookBackups() + " " +
-		locales.RestoreBackupEllipsis() + " " + locales.ShowInFinder() + " " + locales.ChooseFolderEllipsis()
+		locales.RestoreBackupEllipsis() + " " + locales.RevealInFileManager() + " " + locales.ChooseFolderEllipsis()
 	return []sectionInfo{
 		s.interfaceInfo(),
 		{environmentKey, locales.WritingEnvironment(), locales.WritingEnvironmentDescription(), environment},

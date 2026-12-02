@@ -2950,15 +2950,45 @@ func (msgs Messages) NotebookDamagedDescription() string {
 // ShowInFinder says "Show in Finder"
 // in the language the app shows.
 //
-// A notice's button: shows the damaged notebook's copy among the files.
+// macOS label for revealing a file or folder in Finder.
 func ShowInFinder() string { return In(i18n.Locale()).ShowInFinder() }
 
 // ShowInFinder says "Show in Finder"
 // in the language of msgs.
 //
-// A notice's button: shows the damaged notebook's copy among the files.
+// macOS label for revealing a file or folder in Finder.
 func (msgs Messages) ShowInFinder() string {
 	return Catalog.Format(msgs.locale, "showInFinder", nil)
+}
+
+// ShowInExplorer says "Show in Explorer"
+// in the language the app shows.
+//
+// Windows label for revealing a file or folder in File Explorer.
+func ShowInExplorer() string { return In(i18n.Locale()).ShowInExplorer() }
+
+// ShowInExplorer says "Show in Explorer"
+// in the language of msgs.
+//
+// Windows label for revealing a file or folder in File Explorer.
+func (msgs Messages) ShowInExplorer() string {
+	return Catalog.Format(msgs.locale, "showInExplorer", nil)
+}
+
+// ShowInFileManager says "Show in File Manager"
+// in the language the app shows.
+//
+// Linux and other platforms label for revealing a file or folder in the
+// file manager.
+func ShowInFileManager() string { return In(i18n.Locale()).ShowInFileManager() }
+
+// ShowInFileManager says "Show in File Manager"
+// in the language of msgs.
+//
+// Linux and other platforms label for revealing a file or folder in the
+// file manager.
+func (msgs Messages) ShowInFileManager() string {
+	return Catalog.Format(msgs.locale, "showInFileManager", nil)
 }
 
 // SettingsReset says "Settings were reset"

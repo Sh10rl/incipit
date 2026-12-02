@@ -212,6 +212,8 @@
   "notebookDamaged": "筆記本已損毀",
   "notebookDamagedDescription": "無法讀取任何備份，因此改以空白筆記本開啟；損毀的副本仍予以保留。",
   "showInFinder": "在 Finder 中顯示",
+  "showInExplorer": "在檔案總管中顯示",
+  "showInFileManager": "在檔案管理員中顯示",
   "settingsReset": "設定已重設",
   "settingsResetDescription": "你的筆記本未受影響，但無法讀取已儲存的偏好設定。",
   "close": "關閉",

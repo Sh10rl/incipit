@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/caelyreth/incipit/locales"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -148,7 +149,7 @@ func TestARepairedNotebookSaysSo(t *testing.T) {
 	tester := ui.NewTester(app.View, 1260, 850)
 	tester.Frame()
 	tester.Advance(time.Minute)
-	if !tester.HasText("The notebook was restored from its latest backup") || !tester.HasText("Show in Finder") {
+	if !tester.HasText("The notebook was restored from its latest backup") || !tester.HasText(locales.RevealInFileManager()) {
 		t.Fatalf("the repair was not told: %v", tester.Texts())
 	}
 }
