@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/caelyreth/incipit/internal/app/keymap"
 	"github.com/caelyreth/incipit/internal/text/query"
 	"github.com/caelyreth/incipit/internal/ui/components"
 	"github.com/caelyreth/incipit/internal/ui/theme"
@@ -507,7 +508,7 @@ func (s *State) switchRowView(c *ui.Context, semantic theme.Theme, i int, row sw
 				components.CenteredLabel(c, locales.InFront(), theme.TextXSmall, semantic.Text.Muted)
 			})
 		} else if at {
-			components.Keycaps(c, components.KeycapStyle(semantic, scale, true), []string{"↩"}, "").Shrink(0)
+			components.Keycaps(c, components.KeycapStyle(semantic, scale, true), keymap.Keycaps(keymap.NewChord("enter", keymap.ModifiersNone), keymap.PlatformCurrent), "").Shrink(0)
 		}
 	})
 }
@@ -537,7 +538,11 @@ func (s *State) switchHints(c *ui.Context, semantic theme.Theme) ui.Element {
 		for i, hint := range []struct {
 			keys  []string
 			label string
-		}{{[]string{"↩"}, locales.SwitchGo()}, {[]string{"⌘", "↩"}, locales.SwitchBeside()}, {[]string{"esc"}, locales.Close()}} {
+		}{
+			{keymap.Keycaps(keymap.NewChord("enter", keymap.ModifiersNone), keymap.PlatformCurrent), locales.SwitchGo()},
+			{keymap.Keycaps(keymap.NewChord("enter", keymap.ModifiersPrimary), keymap.PlatformCurrent), locales.SwitchBeside()},
+			{keymap.Keycaps(keymap.NewChord("escape", keymap.ModifiersNone), keymap.PlatformCurrent), locales.Close()},
+		} {
 			if i > 0 {
 				ui.Box(c).Key(fmt.Sprint("gap-", i)).Width(theme.Space06.DIPs(scale))
 			}

@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"github.com/caelyreth/incipit/internal/app/keymap"
 	"github.com/caelyreth/incipit/internal/text/query"
 	"github.com/caelyreth/incipit/internal/ui/components"
 	"github.com/caelyreth/incipit/internal/ui/theme"
@@ -117,10 +118,10 @@ func (s *State) findBarView(c *ui.Context, semantic theme.Theme, animate bool) {
 				IconColor: semantic.Icon.Muted, Action: func() { s.stepFind(forward) },
 			}.View(c, semantic)
 		}
-		step("find-previous", locales.PreviousMatch(), "⇧↩", components.IconChevronUp, false)
-		step("find-next", locales.NextMatch(), "↩", components.IconChevronDown, true)
+		step("find-previous", locales.PreviousMatch(), keymap.Spell(keymap.NewChord("enter", keymap.ModifiersShift), keymap.PlatformCurrent), components.IconChevronUp, false)
+		step("find-next", locales.NextMatch(), keymap.Spell(keymap.NewChord("enter", keymap.ModifiersNone), keymap.PlatformCurrent), components.IconChevronDown, true)
 		components.IconButton{
-			Key: "find-close", Label: locales.CloseFind(), Binding: "esc",
+			Key: "find-close", Label: locales.CloseFind(), Binding: keymap.Spell(keymap.NewChord("escape", keymap.ModifiersNone), keymap.PlatformCurrent),
 			Icon: components.IconClose.SVG(), Style: components.SubtleButton, Size: components.MediumButton,
 			Animate: animate, IconColor: semantic.Icon.Muted, Action: s.endFind,
 		}.View(c, semantic)
