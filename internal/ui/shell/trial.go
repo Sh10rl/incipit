@@ -208,6 +208,8 @@ func (l *trialLibrary) DeleteGroup(string)            {}
 func (l *trialLibrary) EmptyTrash()                   {}
 func (l *trialLibrary) Export(string)                 {}
 
+func (l *trialLibrary) SheetInfo(string) (SheetInfo, bool) { return SheetInfo{}, false }
+
 // trimKind is id without its kind's prefix, or id where it has another.
 func trimKind(id, kind string) string {
 	if len(id) > len(kind) && id[:len(kind)] == kind {

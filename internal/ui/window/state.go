@@ -109,6 +109,8 @@ type AppState struct {
 	nextKey storage.PageKey
 	// written is the words written each day.
 	written written
+	// viewing is the page in front of the writer, nil for none (noteViewed).
+	viewing *sheetSession
 	// nextView numbers the editors' views.
 	nextView uint64
 	// chrome is the editor state the footer and formatting toolbar last
@@ -698,6 +700,7 @@ func (a *AppState) View(c *ui.Context) {
 	// What this frame changed names its page and goes to the notebook.
 	a.summarize()
 	a.save()
+	a.noteViewed(time.Now(), c.WindowActive())
 	a.reindex()
 	// The toasts stand above the foot, and over all else.
 	scale := a.Shell.Settings.UIFontSize / theme.DefaultUIFontSize

@@ -78,6 +78,8 @@ type fakeLibrary struct {
 	unwritten bool
 	// keys are the shortcuts $key offers, as the Keymap names them.
 	keys []string
+	// info is what is known of the one sheet told of.
+	info SheetInfo
 }
 
 // call records what the library was asked, and what changes it changes
@@ -407,6 +409,10 @@ func (f *fakeLibrary) RestoreGroup(id string) bool {
 func (f *fakeLibrary) DeleteGroup(id string)  { f.call("delete group " + id) }
 func (f *fakeLibrary) EmptyTrash()            { f.call("empty trash") }
 func (f *fakeLibrary) Export(id string)       { f.call("export " + id) }
+func (f *fakeLibrary) SheetInfo(id string) (SheetInfo, bool) {
+	f.call("info " + id)
+	return f.info, f.info.ID == id
+}
 
 func libraryState() (*State, *fakeLibrary) {
 	state := openState()

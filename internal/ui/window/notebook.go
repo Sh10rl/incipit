@@ -40,7 +40,7 @@ func (a *AppState) openNotebook(store *storage.Store) ([]workspace.Session, work
 	sessions := make([]workspace.Session, 0, len(contents.Pages))
 	for _, page := range contents.Pages {
 		id := workspace.PageID(len(sessions))
-		session := &sheetSession{page: id, key: page.Key, summary: page.Summary, saved: true}
+		session := &sheetSession{page: id, key: page.Key, summary: page.Summary, viewed: page.Viewed, saved: true}
 		if _, ok := a.library.Sheet(library.SheetID(page.Key)); !ok {
 			_ = a.library.AddSheet(library.SheetID(page.Key), library.Inbox, page.Created)
 		}
@@ -325,6 +325,7 @@ func (a *AppState) Close() error {
 	a.saveWritten()
 	a.captureViews()
 	a.saveLayout()
+	a.noteViewed(time.Now(), false)
 	// Quitting whole, the app lived through every opening.
 	a.openingDrawn()
 	a.notebook.closed = true

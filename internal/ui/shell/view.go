@@ -60,5 +60,6 @@ func (s *State) View(c *ui.Context) {
 			}
 		})
 	})
+	s.infoView(c, semantic, animate)
 	s.textFocused = c.FocusTakesText()
 }

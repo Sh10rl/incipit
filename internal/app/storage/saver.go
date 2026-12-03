@@ -50,6 +50,8 @@ type Saver struct {
 	// written is the words written on each day changed since the last
 	// write.
 	written map[string]int
+	// viewed is when the pages looked at since the last write were.
+	viewed  map[PageKey]time.Time
 	first   time.Time
 	last    time.Time
 	flushes []chan error
@@ -79,6 +81,7 @@ func (s *Store) Autosave() *Saver {
 		content:    map[PageKey]*doc.Snapshot{},
 		saved:      map[PageKey]*doc.Snapshot{},
 		deleted:    map[PageKey]bool{},
+		viewed:     map[PageKey]time.Time{},
 		wake:       make(chan struct{}, 1),
 		done:       make(chan struct{}),
 		lastBackup: time.Now(),
@@ -122,6 +125,7 @@ func (v *Saver) Delete(key PageKey) {
 	v.mu.Lock()
 	delete(v.pending, key)
 	delete(v.content, key)
+	delete(v.viewed, key)
 	v.deleted[key] = true
 	v.touch()
 	v.mu.Unlock()
@@ -166,6 +170,15 @@ func (v *Saver) Written(day string, words int) {
 		v.written = map[string]int{}
 	}
 	v.written[day] = words
+	v.touch()
+	v.mu.Unlock()
+}
+
+// Viewed asks for at to be kept as when a page was last viewed, which
+// changes nothing else of it. A later call before the write replaces it.
+func (v *Saver) Viewed(key PageKey, at time.Time) {
+	v.mu.Lock()
+	v.viewed[key] = at
 	v.touch()
 	v.mu.Unlock()
 }
@@ -246,7 +259,7 @@ func (v *Saver) run() {
 	for {
 		v.mu.Lock()
 		urgent := v.closing || len(v.flushes) > 0
-		dirty := len(v.pending) > 0 || len(v.deleted) > 0 || v.library != nil || v.layout != nil || v.settings != nil || v.written != nil
+		dirty := len(v.pending) > 0 || len(v.deleted) > 0 || v.library != nil || v.layout != nil || v.settings != nil || v.written != nil || len(v.viewed) > 0
 		var wait time.Duration
 		if dirty && !urgent {
 			now := v.now()
@@ -300,16 +313,16 @@ func (v *Saver) run() {
 func (v *Saver) writePending() error {
 	v.mu.Lock()
 	pending, deleted, records, layout, settings, written := v.pending, v.deleted, v.library, v.layout, v.settings, v.written
-	content := v.content
+	content, viewed := v.content, v.viewed
 	saved := maps.Clone(v.saved)
 	v.pending, v.deleted, v.library, v.layout, v.settings, v.written = map[PageKey]Summary{}, map[PageKey]bool{}, nil, nil, nil, nil
-	v.content = map[PageKey]*doc.Snapshot{}
+	v.content, v.viewed = map[PageKey]*doc.Snapshot{}, map[PageKey]time.Time{}
 	v.first = time.Time{}
 	v.mu.Unlock()
-	if len(pending) == 0 && len(deleted) == 0 && records == nil && layout == nil && settings == nil && written == nil {
+	if len(pending) == 0 && len(deleted) == 0 && records == nil && layout == nil && settings == nil && written == nil && len(viewed) == 0 {
 		return nil
 	}
-	work := change{library: records, layout: layout, settings: settings, written: written}
+	work := change{library: records, layout: layout, settings: settings, written: written, viewed: viewed}
 	// A page whose save would not load back as it is in memory is held:
 	// its disk keeps the last good save, and the rest is written.
 	held := map[PageKey]error{}
@@ -360,6 +373,11 @@ func (v *Saver) writePending() error {
 					v.written = map[string]int{}
 				}
 				v.written[day] = words
+			}
+		}
+		for key, at := range viewed {
+			if _, newer := v.viewed[key]; !newer && !v.deleted[key] {
+				v.viewed[key] = at
 			}
 		}
 		if v.first.IsZero() {

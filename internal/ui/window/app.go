@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"time"
 
 	"github.com/caelyreth/incipit/internal/app/fonts"
 	"github.com/caelyreth/incipit/internal/app/storage"
@@ -273,7 +274,10 @@ func (a *AppState) showMain() {
 		}
 		if runtime.GOOS != "darwin" && !a.flushForQuit() {
 			e.PreventDefault()
+			return
 		}
+		// Closed, the window draws no frame to tell it by.
+		a.noteViewed(time.Now(), false)
 	})
 	a.mainWindow = window
 }

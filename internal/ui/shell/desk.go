@@ -146,7 +146,7 @@ func (s *State) deskView(c *ui.Context, semantic theme.Theme, layout theme.Layou
 				// opened alongside from the field comes up already in its place.
 				s.deskStrip(c, semantic, animate && scene.Upright >= 1)
 				s.deskFoot(c, semantic, gutter, animate)
-				s.statistics(c, semantic, layout, gutter)
+				s.statistics(c, semantic, layout, gutter, animate)
 				if len(s.Open) == 0 {
 					s.deskEmpty(c, semantic, area, w, h, k, animate)
 				}
@@ -467,15 +467,22 @@ func (s *State) bringInView(key string, atOnce bool) {
 }
 
 // statistics are the sheet in front's counts, floating at the desk's foot
-// on its right, gutter in.
-func (s *State) statistics(c *ui.Context, semantic theme.Theme, layout theme.Layout, gutter float32) {
+// on its right, gutter in: pressed, they show all that is known of the
+// sheet (info.go).
+func (s *State) statistics(c *ui.Context, semantic theme.Theme, layout theme.Layout, gutter float32, animate bool) {
 	if s.Statistics == "" || s.ActivePage == "" {
 		return
 	}
 	scale := s.Settings.UIFontSize
-	ui.Row(c).Key("statistics").Absolute().Right(gutter).Bottom(0).
-		Height(layout.Status * scale / theme.DefaultUIFontSize).IgnoreInput(true).
-		AlignItems(ui.Center).Children(func() {
-		components.CenteredLabel(c, s.Statistics, theme.TextXSmall, semantic.Text.Muted).FontFeatures("tnum")
+	button := ui.ButtonBase(c.Key("statistics")).Absolute().Right(gutter).Bottom(0).
+		Height(layout.Status * scale / theme.DefaultUIFontSize).
+		AlignItems(ui.Center).KeepFocus().FocusRing(false).Label(s.Statistics)
+	ink := components.Blend(semantic.Text.Muted, semantic.Text.Default, components.HoverAmount(button, button.Hovered(), animate))
+	button.Children(func() {
+		components.CenteredLabel(c, s.Statistics, theme.TextXSmall, ink).FontFeatures("tnum")
 	})
+	components.Hint(c, semantic, button, locales.CommandSheetInfo(), s.binding(verbInfo), components.HintAbove)
+	if button.Clicked() {
+		s.ShowInfo(s.ActivePage)
+	}
 }

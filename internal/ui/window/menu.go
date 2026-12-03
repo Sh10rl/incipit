@@ -74,6 +74,7 @@ func (a *AppState) MainMenu() *mygo.Menu {
 				command(keymap.Duplicate),
 				ellipsis(command(keymap.Rename)),
 				command(keymap.Pin),
+				command(keymap.SheetInfo),
 				mygo.Separator(),
 				ellipsis(command(keymap.Export)),
 				mygo.Separator(),
