@@ -129,6 +129,8 @@ type State struct {
 	Tools   func() []components.ToolGroup
 	RunTool func(id string)
 
+	// info is the sheet's information shown over the window (info.go).
+	info infoState
 	// armedKey & armedAt govern two-click destructive confirmation.
 	armedKey string
 	armedAt  time.Time

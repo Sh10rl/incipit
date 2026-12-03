@@ -70,6 +70,10 @@
   "@commandExport": {
     "description": "Command: export the sheet in front, or the group or sheet selected, as files"
   },
+  "commandSheetInfo": "Sheet Info",
+  "@commandSheetInfo": {
+    "description": "A command, and the title of what it shows: all that is known of a sheet, as when it was made, changed and viewed."
+  },
   "commandPin": "Pin",
   "@commandPin": {
     "description": "A command: pins a sheet or group to the top."
@@ -3105,6 +3109,42 @@
   "statCJKOf": "{part} of {whole} CJK",
   "@statCJKOf": {
     "description": "The CJK count in the footer while text is selected, as 1 of 3 CJK; part and whole are written with their thousands."
+  },
+  "infoCreated": "Created",
+  "@infoCreated": {
+    "description": "A row of a sheet's information: when it was made."
+  },
+  "infoEdited": "Last edited",
+  "@infoEdited": {
+    "description": "A row of a sheet's information: when its text last changed."
+  },
+  "infoViewed": "Last viewed",
+  "@infoViewed": {
+    "description": "A row of a sheet's information: when it was last viewed, before now where it is open."
+  },
+  "infoUnknown": "No record yet",
+  "@infoUnknown": {
+    "description": "In a sheet's information, in place of a time that was never kept."
+  },
+  "infoJustNow": "just now",
+  "@infoJustNow": {
+    "description": "In a sheet's information, beside a time less than a minute ago."
+  },
+  "infoWords": "Words",
+  "@infoWords": {
+    "description": "A row of a sheet's information: how many words it holds."
+  },
+  "infoCharacters": "Characters",
+  "@infoCharacters": {
+    "description": "A row of a sheet's information: how many characters it holds."
+  },
+  "infoCJK": "CJK characters",
+  "@infoCJK": {
+    "description": "A row of a sheet's information: how many Chinese, Japanese and Korean characters it holds."
+  },
+  "infoTasks": "Tasks",
+  "@infoTasks": {
+    "description": "A row of a sheet's information: how many of its tasks are done."
   },
   "roleParagraph": "Paragraph",
   "@roleParagraph": {

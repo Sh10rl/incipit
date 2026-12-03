@@ -28,9 +28,10 @@ const (
 	VerbForward    = "go.forward"
 	VerbHome       = "go.home"
 	VerbShowTrash  = "go.trash"
-	// verbExport is the window's, not the field's: a menu only shows its
-	// key.
+	// verbExport and verbInfo are not the field's verbs: a menu only shows
+	// their keys.
 	verbExport = "page.export"
+	verbInfo   = "page.info"
 )
 
 // VerbState is how a verb stands now: what it is called, whether it can

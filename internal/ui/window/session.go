@@ -1,6 +1,8 @@
 package window
 
 import (
+	"time"
+
 	"github.com/caelyreth/incipit/internal/app/storage"
 	"github.com/caelyreth/incipit/internal/app/workspace"
 	"github.com/caelyreth/incipit/internal/editor/doc"
@@ -18,6 +20,10 @@ type sheetSession struct {
 	// summary names and describes the page: its first heading, an
 	// excerpt and its words.
 	summary storage.Summary
+	// viewed is when the page was last in front of the writer, and before
+	// when it was the time before that, once visited this run (noteViewed).
+	viewed, before time.Time
+	visited        bool
 	// saved marks a page whose record the notebook holds as it is now.
 	saved bool
 	// engine holds the page's document from when it first shows; columns

@@ -56,6 +56,9 @@ type Page struct {
 	Summary
 	Created time.Time
 	Updated time.Time
+	// Viewed is when the page was last in front of the writer, zero for
+	// one not looked at since pages kept it.
+	Viewed time.Time
 }
 
 // ViewCaret is one end of a saved selection.
@@ -131,7 +134,7 @@ const layoutKey = "workspace"
 func (s *Store) Load() (Notebook, error) {
 	ctx := context.Background()
 	notebook := Notebook{NextKey: 1}
-	rows, err := s.db.QueryContext(ctx, `SELECT id, created, updated, title, excerpt, words, tags, open_tasks, done_tasks, picture FROM pages ORDER BY id`)
+	rows, err := s.db.QueryContext(ctx, `SELECT id, created, updated, title, excerpt, words, tags, open_tasks, done_tasks, picture, viewed FROM pages ORDER BY id`)
 	if err != nil {
 		return Notebook{}, err
 	}
@@ -142,12 +145,12 @@ func (s *Store) Load() (Notebook, error) {
 		var page Page
 		var created, updated int64
 		var tags, picture sql.NullString
-		var open, done sql.NullInt64
-		if err := rows.Scan(&page.Key, &created, &updated, &page.Title, &page.Excerpt, &page.Words, &tags, &open, &done, &picture); err != nil {
+		var open, done, viewed sql.NullInt64
+		if err := rows.Scan(&page.Key, &created, &updated, &page.Title, &page.Excerpt, &page.Words, &tags, &open, &done, &picture, &viewed); err != nil {
 			rows.Close()
 			return Notebook{}, err
 		}
-		page.Created, page.Updated = time.UnixMilli(created), time.UnixMilli(updated)
+		page.Created, page.Updated, page.Viewed = time.UnixMilli(created), time.UnixMilli(updated), timeOf(viewed)
 		page.Tasks = library.Tasks{Open: int(open.Int64), Done: int(done.Int64)}
 		page.Picture = picture.String
 		switch {
@@ -295,8 +298,8 @@ type pageWrite struct {
 }
 
 // change is one transaction's worth of writes: page changes, pages
-// deleted for good, the library's filing, the layout, the settings and
-// the words written on the days that changed.
+// deleted for good, the library's filing, the layout, the settings, the
+// words written on the days that changed, and when pages were last viewed.
 type change struct {
 	pages    []pageWrite
 	deleted  []PageKey
@@ -304,6 +307,7 @@ type change struct {
 	layout   *Layout
 	settings []byte
 	written  map[string]int
+	viewed   map[PageKey]time.Time
 }
 
 // write commits a change in one transaction: all of it is on disk, or
@@ -333,6 +337,11 @@ func (s *Store) write(ctx context.Context, change change, now time.Time) error {
 			if err := writeContent(ctx, tx, page.key, page.content); err != nil {
 				return err
 			}
+		}
+	}
+	for key, at := range change.viewed {
+		if _, err := tx.ExecContext(ctx, `UPDATE pages SET viewed = ? WHERE id = ?`, at.UnixMilli(), key); err != nil {
+			return err
 		}
 	}
 	for _, key := range change.deleted {

@@ -202,6 +202,9 @@ type Library interface {
 	// Export asks where to write an object, "group:" or "sheet:" and its
 	// ID, out of the notebook as files, and writes it there.
 	Export(id string)
+	// SheetInfo is all that is known of a sheet, in the trash or out,
+	// its text counted as it is now.
+	SheetInfo(id string) (SheetInfo, bool)
 }
 
 // A group's tint is TintMoonveil, the neutral family the text is set in,
@@ -358,8 +361,7 @@ func when(at, now time.Time) string {
 		return ""
 	}
 	at, now = at.Local(), now.Local()
-	day := func(t time.Time) time.Time { return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, t.Location()) }
-	days := int(day(now).Sub(day(at)).Hours() / 24)
+	days := daysBetween(at, now)
 	skeleton := "yMMMd"
 	switch {
 	case days <= 0:
@@ -372,6 +374,12 @@ func when(at, now time.Time) string {
 		skeleton = "MMMd"
 	}
 	return i18n.FormatDate(i18n.Locale(), at, i18n.DateOptions{Skeleton: skeleton})
+}
+
+// daysBetween is how many days of the calendar now is after at.
+func daysBetween(at, now time.Time) int {
+	day := func(t time.Time) time.Time { return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC) }
+	return int(day(now).Sub(day(at)).Hours() / 24)
 }
 
 func words(n int) string {

@@ -94,6 +94,7 @@ func (s *State) sheetMenu(id string, pinned, trashed bool) func(*ui.Menu) {
 	return func(m *ui.Menu) {
 		if trashed {
 			s.verbItem(m, VerbTrash, locales.PutBack(), components.IconUndo, true, func() { s.restoreSheets([]string{id}) })
+			s.verbItem(m, verbInfo, locales.CommandSheetInfo(), components.IconInfo, true, func() { s.ShowInfo(id) })
 			m.Separator()
 			if components.MenuItem(m.Item(locales.DeleteImmediately()), components.IconTrash).Danger().Chosen() {
 				s.arm(deleteKey("sheet:" + id))
@@ -118,6 +119,7 @@ func (s *State) sheetMenu(id string, pinned, trashed bool) func(*ui.Menu) {
 		s.pinItem(m, "sheet:"+id, pinned)
 		s.moveMenu(m, func(group string) { s.moveSheets([]string{id}, group) }, "")
 		s.verbItem(m, verbExport, locales.ExportEllipsis(), components.IconExport, true, func() { s.Library.Export("sheet:" + id) })
+		s.verbItem(m, verbInfo, locales.CommandSheetInfo(), components.IconInfo, true, func() { s.ShowInfo(id) })
 		m.Separator()
 		s.verbItem(m, VerbTrash, locales.MoveToTrash(), components.IconTrash, true, func() { s.trashSheets([]string{id}) })
 	}
@@ -169,14 +171,19 @@ func (s *State) deskMenu(page Page) func(*ui.Menu) {
 			if components.MenuItem(m.Item(locales.Duplicate()), components.IconDuplicate).Chosen() {
 				s.duplicate([]string{page.ID})
 			}
-			// Its key exports the sheet in front, so only that one's
-			// menu shows it.
+			// Their keys act on the sheet in front, so only that one's
+			// menu shows them.
 			export := components.MenuItem(m.Item(locales.ExportEllipsis()), components.IconExport)
+			info := components.MenuItem(m.Item(locales.CommandSheetInfo()), components.IconInfo)
 			if page.Column == s.ActiveColumn {
 				key(export, verbExport)
+				key(info, verbInfo)
 			}
 			if export.Chosen() {
 				s.Library.Export("sheet:" + page.ID)
+			}
+			if info.Chosen() {
+				s.ShowInfo(page.ID)
 			}
 			m.Separator()
 			if components.MenuItem(m.Item(locales.MoveToTrash()), components.IconTrash).Chosen() {

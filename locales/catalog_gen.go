@@ -297,6 +297,22 @@ func (msgs Messages) CommandExport() string {
 	return Catalog.Format(msgs.locale, "commandExport", nil)
 }
 
+// CommandSheetInfo says "Sheet Info"
+// in the language the app shows.
+//
+// A command, and the title of what it shows: all that is known of a sheet,
+// as when it was made, changed and viewed.
+func CommandSheetInfo() string { return In(i18n.Locale()).CommandSheetInfo() }
+
+// CommandSheetInfo says "Sheet Info"
+// in the language of msgs.
+//
+// A command, and the title of what it shows: all that is known of a sheet,
+// as when it was made, changed and viewed.
+func (msgs Messages) CommandSheetInfo() string {
+	return Catalog.Format(msgs.locale, "commandSheetInfo", nil)
+}
+
 // CommandPin says "Pin"
 // in the language the app shows.
 //
@@ -11169,6 +11185,136 @@ func StatCJKOf(part string, whole string) string { return In(i18n.Locale()).Stat
 // and whole are written with their thousands.
 func (msgs Messages) StatCJKOf(part string, whole string) string {
 	return Catalog.Format(msgs.locale, "statCJKOf", map[string]any{"part": part, "whole": whole})
+}
+
+// InfoCreated says "Created"
+// in the language the app shows.
+//
+// A row of a sheet's information: when it was made.
+func InfoCreated() string { return In(i18n.Locale()).InfoCreated() }
+
+// InfoCreated says "Created"
+// in the language of msgs.
+//
+// A row of a sheet's information: when it was made.
+func (msgs Messages) InfoCreated() string {
+	return Catalog.Format(msgs.locale, "infoCreated", nil)
+}
+
+// InfoEdited says "Last edited"
+// in the language the app shows.
+//
+// A row of a sheet's information: when its text last changed.
+func InfoEdited() string { return In(i18n.Locale()).InfoEdited() }
+
+// InfoEdited says "Last edited"
+// in the language of msgs.
+//
+// A row of a sheet's information: when its text last changed.
+func (msgs Messages) InfoEdited() string {
+	return Catalog.Format(msgs.locale, "infoEdited", nil)
+}
+
+// InfoViewed says "Last viewed"
+// in the language the app shows.
+//
+// A row of a sheet's information: when it was last viewed, before now where
+// it is open.
+func InfoViewed() string { return In(i18n.Locale()).InfoViewed() }
+
+// InfoViewed says "Last viewed"
+// in the language of msgs.
+//
+// A row of a sheet's information: when it was last viewed, before now where
+// it is open.
+func (msgs Messages) InfoViewed() string {
+	return Catalog.Format(msgs.locale, "infoViewed", nil)
+}
+
+// InfoUnknown says "No record yet"
+// in the language the app shows.
+//
+// In a sheet's information, in place of a time that was never kept.
+func InfoUnknown() string { return In(i18n.Locale()).InfoUnknown() }
+
+// InfoUnknown says "No record yet"
+// in the language of msgs.
+//
+// In a sheet's information, in place of a time that was never kept.
+func (msgs Messages) InfoUnknown() string {
+	return Catalog.Format(msgs.locale, "infoUnknown", nil)
+}
+
+// InfoJustNow says "just now"
+// in the language the app shows.
+//
+// In a sheet's information, beside a time less than a minute ago.
+func InfoJustNow() string { return In(i18n.Locale()).InfoJustNow() }
+
+// InfoJustNow says "just now"
+// in the language of msgs.
+//
+// In a sheet's information, beside a time less than a minute ago.
+func (msgs Messages) InfoJustNow() string {
+	return Catalog.Format(msgs.locale, "infoJustNow", nil)
+}
+
+// InfoWords says "Words"
+// in the language the app shows.
+//
+// A row of a sheet's information: how many words it holds.
+func InfoWords() string { return In(i18n.Locale()).InfoWords() }
+
+// InfoWords says "Words"
+// in the language of msgs.
+//
+// A row of a sheet's information: how many words it holds.
+func (msgs Messages) InfoWords() string {
+	return Catalog.Format(msgs.locale, "infoWords", nil)
+}
+
+// InfoCharacters says "Characters"
+// in the language the app shows.
+//
+// A row of a sheet's information: how many characters it holds.
+func InfoCharacters() string { return In(i18n.Locale()).InfoCharacters() }
+
+// InfoCharacters says "Characters"
+// in the language of msgs.
+//
+// A row of a sheet's information: how many characters it holds.
+func (msgs Messages) InfoCharacters() string {
+	return Catalog.Format(msgs.locale, "infoCharacters", nil)
+}
+
+// InfoCJK says "CJK characters"
+// in the language the app shows.
+//
+// A row of a sheet's information: how many Chinese, Japanese and Korean
+// characters it holds.
+func InfoCJK() string { return In(i18n.Locale()).InfoCJK() }
+
+// InfoCJK says "CJK characters"
+// in the language of msgs.
+//
+// A row of a sheet's information: how many Chinese, Japanese and Korean
+// characters it holds.
+func (msgs Messages) InfoCJK() string {
+	return Catalog.Format(msgs.locale, "infoCJK", nil)
+}
+
+// InfoTasks says "Tasks"
+// in the language the app shows.
+//
+// A row of a sheet's information: how many of its tasks are done.
+func InfoTasks() string { return In(i18n.Locale()).InfoTasks() }
+
+// InfoTasks says "Tasks"
+// in the language of msgs.
+//
+// A row of a sheet's information: how many of its tasks are done.
+func (msgs Messages) InfoTasks() string {
+	return Catalog.Format(msgs.locale, "infoTasks", nil)
 }
 
 // RoleParagraph says "Paragraph"

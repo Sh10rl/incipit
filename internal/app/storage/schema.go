@@ -131,6 +131,11 @@ var migrations = []string{
 	`
 	ALTER TABLE pages ADD COLUMN picture TEXT;
 	`,
+	// When a page was last in front of the writer; NULL for one not looked
+	// at since pages kept it.
+	`
+	ALTER TABLE pages ADD COLUMN viewed INTEGER;
+	`,
 }
 
 // migrate brings the notebook to the current schema, claiming a new file
