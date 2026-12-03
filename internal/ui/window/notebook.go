@@ -112,7 +112,13 @@ func (a *AppState) savePage(session *sheetSession) {
 	// A page whose editor holds a snapshot not yet handed over saves its
 	// content with its record.
 	if session.engine != nil {
-		if snap := session.engine.Snapshot(); snap != session.handed {
+		snap := session.engine.Snapshot()
+		if session.handed != nil && snap.Root() == session.handed.Root() {
+			// Moving the caret takes the page to a new snapshot of the same
+			// content: there is nothing to save, and it was not edited.
+			session.handed = snap
+		}
+		if snap != session.handed {
 			a.notebook.saver.Content(session.key, session.summary, snap)
 			session.handed = snap
 			if session.saved {

@@ -3,7 +3,11 @@ package window
 import (
 	"slices"
 	"testing"
+	"time"
 
+	"github.com/egoist/mygo/ui"
+
+	"github.com/caelyreth/incipit/internal/app/library"
 	"github.com/caelyreth/incipit/internal/app/storage"
 	"github.com/caelyreth/incipit/internal/app/workspace"
 	"github.com/caelyreth/incipit/internal/ui/shell"
@@ -175,5 +179,55 @@ func TestUnchangedFramesDoNotEnqueueAnotherLayout(t *testing.T) {
 	}
 	if !app.notebook.layout.Equal(saved) {
 		t.Fatal("an unchanged frame changed the saved layout")
+	}
+}
+
+// Opening a sheet, its caret put back where it was and moved, is not
+// editing it, in the library or on disk; writing in it is.
+func TestMovingTheCaretIsNotEditing(t *testing.T) {
+	root := t.TempDir()
+	app := openNotebookApp(t, root)
+	typeIntoActivePage(t, app, "some words")
+	app.summarize()
+	app.save()
+	key := activeSession(t, app).key
+	if err := app.Close(); err != nil {
+		t.Fatal(err)
+	}
+	app = openNotebookApp(t, root)
+	updated := func() time.Time {
+		t.Helper()
+		sheet, ok := app.library.Sheet(library.SheetID(key))
+		if !ok {
+			t.Fatal("no sheet")
+		}
+		return sheet.Updated
+	}
+	was := updated()
+	app.Shell.ShowDesk()
+	tester := ui.NewTester(app.View, 1260, 850)
+	frames := func() {
+		for range 20 {
+			tester.Advance(50 * time.Millisecond)
+			tester.Frame()
+		}
+	}
+	frames()
+	tester.Key(0, ui.KeyLeft)
+	frames()
+	if err := app.notebook.saver.Flush(); err != nil {
+		t.Fatal(err)
+	}
+	stored, err := app.notebook.store.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !updated().Equal(was) || !stored.Pages[0].Updated.Equal(was) {
+		t.Fatalf("Only looked at, the sheet was last edited at %v, not %v or %v.", was, updated(), stored.Pages[0].Updated)
+	}
+	tester.Type("x")
+	frames()
+	if !updated().After(was) {
+		t.Fatal("Written in, the sheet was edited.")
 	}
 }
