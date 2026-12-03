@@ -87,6 +87,66 @@ func TestHTMLParseCommonAppPayloads(t *testing.T) {
 			t.Fatal("expected VS Code unformatted div HTML to report rich=false so Markdown text runs")
 		}
 	})
+
+	t.Run("syntax-highlighted preformatted editor div falls through to Markdown", func(t *testing.T) {
+		cases := []struct {
+			name string
+			raw  string
+		}{
+			{
+				name: "VS Code bold heading token",
+				raw:  `<meta charset='utf-8'><div style="color: #d4d4d4;background-color: #1e1e1e;font-family: 'Droid Sans Mono', 'monospace', monospace;font-weight: normal;font-size: 14px;line-height: 19px;white-space: pre;"><div><span style="color: #569cd6;font-weight: bold;">## 一、数据结构与抽象数据类型（ADT）</span></div></div>`,
+			},
+			{
+				name: "custom font without monospace fallback using white-space pre",
+				raw:  `<div style="font-family: 'Cascadia Code'; white-space: pre;"><div><span style="font-weight: 700;">## Heading</span></div><br><div><span style="font-style: italic;">*em*</span></div></div>`,
+			},
+			{
+				name: "Windows CF_HTML syntax-highlighted fragment",
+				raw:  "Version:0.9\r\nStartHTML:0000\r\n<!--StartFragment--><div style=\"font-family: Consolas, monospace; white-space: pre;\"><div><span style=\"font-weight: bold;\">## Title</span></div></div><!--EndFragment-->",
+			},
+			{
+				name: "nested wrapper around preformatted editor div",
+				raw:  `<div><div style="white-space: pre;"><div><span style="font-weight: bold;">## Nested</span></div></div></div>`,
+			},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				if _, rich := Parse([]byte(tc.raw)); rich {
+					t.Fatal("expected syntax-highlighted code editor HTML to report rich=false")
+				}
+			})
+		}
+	})
+
+	t.Run("semantic HTML inside monospace div or inline CSS bold span stays rich", func(t *testing.T) {
+		s, rich := Parse([]byte(`<div style="font-family: monospace; white-space: pre;"><p>Hello <span style="font-weight: 700;">world</span></p></div>`))
+		if !rich {
+			t.Fatal("expected semantic HTML inside monospace div to stay rich=true")
+		}
+		pasteAndValidate(t, s)
+		if got, want := markdown.Slice(s), "Hello **world**"; got != want {
+			t.Fatalf("got %q, want %q", got, want)
+		}
+
+		s, rich = Parse([]byte(`<h2>Demo</h2><div style="white-space: pre;"><div><span style="font-weight: bold;">func</span> main()</div></div>`))
+		if !rich {
+			t.Fatal("expected mixed document with heading to stay rich=true")
+		}
+		pasteAndValidate(t, s)
+		if got, want := markdown.Slice(s), "## Demo\n\nfunc main()"; got != want {
+			t.Fatalf("got %q, want %q", got, want)
+		}
+
+		s, rich = Parse([]byte(`<span style="font-weight: 700;">bold</span>`))
+		if !rich {
+			t.Fatal("expected standalone inline CSS bold span to stay rich=true")
+		}
+		pasteAndValidate(t, s)
+		if got, want := markdown.Slice(s), "**bold**"; got != want {
+			t.Fatalf("got %q, want %q", got, want)
+		}
+	})
 }
 
 func FuzzHTMLParse(f *testing.F) {

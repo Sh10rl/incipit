@@ -80,11 +80,12 @@ func extractFragment(raw []byte) []byte {
 }
 
 type parser struct {
-	schema   *doc.Schema
-	marks    *doc.Interner
-	blocks   []*doc.Node
-	semantic bool
-	pCount   int
+	schema          *doc.Schema
+	marks           *doc.Interner
+	blocks          []*doc.Node
+	semantic        bool
+	pCount          int
+	ignoreInlineCSS bool
 }
 
 func (p *parser) walkBlockContainer(n *xhtml.Node, depth int, active []doc.MarkKind) []*doc.Node {
@@ -127,7 +128,7 @@ func (p *parser) walkBlockContainer(n *xhtml.Node, depth int, active []doc.MarkK
 			}
 			if hasBlockDescendant(ch) {
 				flushParagraph(false)
-				next := applyElementStyle(active, ch, tag)
+				next := p.applyElementStyle(active, ch, tag)
 				if !slices.Equal(next, active) {
 					p.semantic = true
 				}
@@ -146,7 +147,10 @@ func (p *parser) walkBlockContainer(n *xhtml.Node, depth int, active []doc.MarkK
 }
 
 func (p *parser) convertBlockElement(el *xhtml.Node, tag string, depth int, active []doc.MarkKind) []*doc.Node {
+	prevIgnoreCSS := p.ignoreInlineCSS
+	defer func() { p.ignoreInlineCSS = prevIgnoreCSS }()
 	if len(tag) == 2 && tag[0] == 'h' && tag[1] >= '1' && tag[1] <= '6' {
+		p.ignoreInlineCSS = false
 		p.semantic = true
 		level := int(tag[1] - '0')
 		items := singleLineItems(p.extractInline(el, active))
@@ -155,6 +159,7 @@ func (p *parser) convertBlockElement(el *xhtml.Node, tag string, depth int, acti
 	}
 	switch tag {
 	case "p":
+		p.ignoreInlineCSS = false
 		p.pCount++
 		items := p.extractInline(el, active)
 		if len(items) == 0 {
@@ -162,6 +167,7 @@ func (p *parser) convertBlockElement(el *xhtml.Node, tag string, depth int, acti
 		}
 		return []*doc.Node{profile.NewParagraph(items...)}
 	case "blockquote":
+		p.ignoreInlineCSS = false
 		p.semantic = true
 		children := trimEdgeEmptyParagraphs(p.walkBlockContainer(el, depth+1, active))
 		if len(children) == 0 {
@@ -169,6 +175,7 @@ func (p *parser) convertBlockElement(el *xhtml.Node, tag string, depth int, acti
 		}
 		return []*doc.Node{doc.NewNode(profile.Quote, doc.Attrs{}, doc.BlockSlot(children...))}
 	case "ul", "ol":
+		p.ignoreInlineCSS = false
 		p.semantic = true
 		return p.convertList(el, tag == "ol", depth, active)
 	case "pre":
@@ -178,11 +185,18 @@ func (p *parser) convertBlockElement(el *xhtml.Node, tag string, depth int, acti
 		p.semantic = true
 		return []*doc.Node{doc.NewNode(profile.Divider, doc.Attrs{})}
 	case "table":
+		p.ignoreInlineCSS = false
 		p.semantic = true
 		return p.convertTable(el, active)
 	default:
 		// Block wrappers (div, section, article, figure, etc.): descend smoothly.
-		next := applyElementStyle(active, el, "")
+		// Preformatted or monospace <div> wrappers come from syntax-highlighting
+		// code editors (e.g. VS Code / Monaco); suppress inline CSS marks inside
+		// them so token styling does not override Markdown or plain-text paste.
+		if tag == "div" && !p.ignoreInlineCSS && isPreformattedStyle(attrVal(el, "style")) {
+			p.ignoreInlineCSS = true
+		}
+		next := p.applyElementStyle(active, el, "")
 		return p.walkBlockContainer(el, depth+1, next)
 	}
 }
@@ -462,7 +476,7 @@ func (p *parser) convertTable(tbl *xhtml.Node, active []doc.MarkKind) []*doc.Nod
 func (p *parser) extractInline(el *xhtml.Node, active []doc.MarkKind) []doc.Item {
 	var buf inlineAcc
 	buf.marks = p.marks
-	next := applyElementStyle(active, el, "")
+	next := p.applyElementStyle(active, el, "")
 	if !slices.Equal(next, active) {
 		p.semantic = true
 	}
@@ -493,7 +507,7 @@ func (p *parser) collectInline(n *xhtml.Node, buf *inlineAcc, active []doc.MarkK
 		case "input":
 			return
 		}
-		next := applyElementStyle(active, n, tag)
+		next := p.applyElementStyle(active, n, tag)
 		if !slices.Equal(next, active) {
 			p.semantic = true
 		}
@@ -590,7 +604,7 @@ func endsWithSpaceOrNewline(s string) bool {
 	return last == ' ' || last == '\n'
 }
 
-func applyElementStyle(active []doc.MarkKind, el *xhtml.Node, tag string) []doc.MarkKind {
+func (p *parser) applyElementStyle(active []doc.MarkKind, el *xhtml.Node, tag string) []doc.MarkKind {
 	if slices.Contains(active, profile.CodeMark) {
 		return active
 	}
@@ -608,7 +622,10 @@ func applyElementStyle(active []doc.MarkKind, el *xhtml.Node, tag string) []doc.
 		}
 	}
 
-	style := parseStyle(attrVal(el, "style"))
+	var style map[string]string
+	if !p.ignoreInlineCSS {
+		style = parseStyle(attrVal(el, "style"))
+	}
 	if fw, ok := style["font-weight"]; ok {
 		if isBoldWeight(fw) {
 			set(profile.Strong, true)
@@ -687,6 +704,41 @@ func parseStyle(raw string) map[string]string {
 		}
 	}
 	return out
+}
+
+func isPreformattedStyle(raw string) bool {
+	for decl := range strings.SplitSeq(raw, ";") {
+		k, v, ok := strings.Cut(decl, ":")
+		if !ok {
+			continue
+		}
+		k = strings.TrimSpace(k)
+		switch {
+		case strings.EqualFold(k, "white-space"):
+			if fields := strings.Fields(v); len(fields) > 0 && strings.EqualFold(fields[0], "pre") {
+				return true
+			}
+		case strings.EqualFold(k, "font-family"):
+			if isMonospaceFamily(v) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func isMonospaceFamily(v string) bool {
+	v = strings.TrimSpace(v)
+	if len(v) >= len("!important") && strings.EqualFold(v[len(v)-len("!important"):], "!important") {
+		v = strings.TrimSpace(v[:len(v)-len("!important")])
+	}
+	for part := range strings.SplitSeq(v, ",") {
+		fam := strings.Trim(strings.TrimSpace(part), `"'`)
+		if strings.EqualFold(fam, "monospace") || strings.EqualFold(fam, "ui-monospace") {
+			return true
+		}
+	}
+	return false
 }
 
 func cellAlign(cell *xhtml.Node) (profile.Align, bool) {

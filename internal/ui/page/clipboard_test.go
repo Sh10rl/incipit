@@ -179,6 +179,22 @@ func TestPasteTranslatesHTMLAndMarkdownAndMatchStyleStaysLiteral(t *testing.T) {
 		}
 	})
 
+	t.Run("VS Code syntax-highlighted Markdown heading converts without stray bold", func(t *testing.T) {
+		el := newElement(t)
+		rawHTML := `<meta charset='utf-8'><div style="color: #d4d4d4;background-color: #1e1e1e;font-family: 'Droid Sans Mono', 'monospace', monospace;font-weight: normal;font-size: 14px;line-height: 19px;white-space: pre;"><div><span style="color: #569cd6;font-weight: bold;">## 一、数据结构与抽象数据类型（ADT）</span></div></div>`
+		data := transfer.New(transfer.NewItem(
+			transfer.Bytes(transfer.HTML, []byte(rawHTML)),
+			transfer.Bytes(transfer.Text, []byte("## 一、数据结构与抽象数据类型（ADT）")),
+		))
+		in := el.Editor.clipOf(data).Paste
+		if len(in.Slice.Nodes) != 1 || in.Slice.Nodes[0].Kind() != profile.Heading || profile.HeadingLevel(in.Slice.Nodes[0]) != 2 {
+			t.Fatalf("pasted nodes = %+v, want single level-2 heading", in.Slice.Nodes)
+		}
+		if got, want := markdown.Slice(in.Slice), "## 一、数据结构与抽象数据类型（ADT）"; got != want {
+			t.Fatalf("pasted heading = %q, want %q", got, want)
+		}
+	})
+
 	t.Run("plain text Markdown pastes as structure", func(t *testing.T) {
 		el := newElement(t)
 		var services ui.Services
