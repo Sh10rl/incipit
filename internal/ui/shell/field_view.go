@@ -505,7 +505,7 @@ func (s *State) fieldView(c *ui.Context, semantic theme.Theme, look stageLook, x
 		if shown > 0 {
 			s.pillBackdrop(c, semantic, w, edge, backdropFade*k, ribbonFade, shown, atFoot, listed)
 		}
-		s.horizonView(c, semantic, stageRect{X: w/2 - pill.W/2, Y: py, W: pill.W, H: pill.H}, rl, w, k, animate)
+		s.horizonView(c, semantic, stageRect{X: w/2 - pill.W/2, Y: py, W: pill.W, H: pill.H}, targetPillW, rl, w, k, animate)
 	})
 }
 

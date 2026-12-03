@@ -35,8 +35,9 @@ const horizonSide = 140
 
 // horizonView is what stands on the horizon at r: the pill, the ribbons
 // around it as rl lays them out, Incipit's name before it, and the
-// field's live statistics after it.
-func (s *State) horizonView(c *ui.Context, semantic theme.Theme, r stageRect, rl ribbonLayout, w, k float32, animate bool) {
+// field's live statistics after it, in the room the pill leaves them once
+// it is restW wide, as it is going to be.
+func (s *State) horizonView(c *ui.Context, semantic theme.Theme, r stageRect, restW float32, rl ribbonLayout, w, k float32, animate bool) {
 	gap := 12 * k
 	// Pressed, Incipit's name goes home, as the field lane's Home does.
 	mark := ui.ButtonBase(c.Key("wordmark")).Absolute().Top(0).Right(w-r.X+gap).Height(r.H).
@@ -51,7 +52,7 @@ func (s *State) horizonView(c *ui.Context, semantic theme.Theme, r stageRect, rl
 	})
 	acts := s.fieldActions()
 	s.noticeView(c, semantic, r, w, gap, k, animate)
-	s.horizonStats(c, semantic, r, w, gap, animate)
+	s.horizonStats(c, semantic, r, (w-restW)/2-2*gap, gap, animate)
 	// The ribbons first, as they were laid out for what the pill held as
 	// the frame began: the pill, taking the keys, may change it.
 	// Carry the pill's vertical offset on an unclipped parent so each
@@ -70,12 +71,14 @@ type fieldStatsState struct {
 	lastWords    int
 }
 
-func (s *State) horizonStats(c *ui.Context, semantic theme.Theme, r stageRect, w, gap float32, animate bool) {
-	if s.Library == nil {
-		return
-	}
-	maxW := max(0, w-(r.X+r.W+gap)-gap)
-	if maxW <= 0 {
+// horizonStats says past the pill at r how much the query finds, with
+// Clear after it (statsClear), in room. What they say is never cut: where
+// there is no room for all of it, the word count goes, whole, and comes
+// back as there is room again, as when the pill is let go of. They go by
+// the room the pill leaves them at rest, not by what it leaves this frame,
+// so the word count goes and comes along with the pill.
+func (s *State) horizonStats(c *ui.Context, semantic theme.Theme, r stageRect, room, gap float32, animate bool) {
+	if s.Library == nil || room <= 0 {
 		return
 	}
 	st := s.field.found.stats
@@ -97,9 +100,21 @@ func (s *State) horizonStats(c *ui.Context, semantic theme.Theme, r stageRect, w
 		unit = locales.UnitSheets(st.count)
 		s.field.stats.lastWords = st.words
 	}
+	wordCount := s.field.stats.lastWords
+	wordUnit := locales.UnitWords(wordCount)
+	measure := func(text, features string) float32 {
+		textW, _ := c.MeasureText(0, ui.Span{Text: text, Font: theme.UIFontFamily, Size: size, Features: features})
+		return textW
+	}
+	// What they take, all said: each number, its unit, and the dots between.
+	needed := measure(components.Thousands(st.count), "tnum") + spaceW + measure(unit, "") +
+		4*spaceW + sepW + measure(components.Thousands(wordCount), "tnum") + spaceW + measure(wordUnit, "")
+	if s.queryWritten() {
+		needed += 4*spaceW + sepW + measure(locales.ClearWord(), "")
+	}
 	// Lifted in its layout, and carried along with the pill by a translation.
 	row := ui.Row(c).Key("field-stats").Absolute().Top(-components.UIOpticalLift(s.Settings.UIFontSize)).Left(r.X+r.W+gap).Height(r.H).
-		MaxWidth(maxW).AlignItems(ui.Center).IgnoreInput(!s.queryWritten()).Clip().
+		AlignItems(ui.Center).IgnoreInput(!s.queryWritten()).
 		Translate(0, r.Y)
 	// The place's actions open, they stand where the stats did.
 	acting := map[bool]float32{true: 1}[s.field.acting]
@@ -118,13 +133,11 @@ func (s *State) horizonStats(c *ui.Context, semantic theme.Theme, r stageRect, w
 		ui.Box(c.Key("stat-unit-gap")).Width(spaceW).Shrink(0)
 		components.AnimatedText(c, "stat-unit", unit, size, lineH, ink, animate)
 
-		wordCount := s.field.stats.lastWords
-		wordUnit := locales.UnitWords(wordCount)
 		targetShown := float32(0)
-		if st.mode == statLibrary {
+		if st.mode == statLibrary && needed <= room {
 			targetShown = 1
 		}
-		sec := ui.Row(c).Key("stat-words-group").Height(lineH).AlignItems(ui.Center).Clip()
+		sec := ui.Row(c).Key("stat-words-group").Height(lineH).Shrink(0).AlignItems(ui.Center).Clip()
 		shown := targetShown
 		if animate {
 			shown = sec.AnimateTo("shown", targetShown, components.Glide(components.MotionPanel))
