@@ -1,3 +1,14 @@
+### 1.0.0-alpha.11
+
+Upright photos, smoother selection across wide blocks, steadier CJK typing, and tidier Settings and platform details.
+
+- **Photos stand upright:** Images with camera rotation metadata now display right-side up in the editor, keep their proportions, and export upright in PNGs. Photos in the editor can also show a bit taller.
+- **Selecting across wide blocks:** Dragging a selection past the edge of a wide code block or table now scrolls sideways to follow the pointer, and moving the selection inside a scrolled block keeps the highlight and selection tools aligned with the text.
+- **Steadier CJK and punctuation typing:** Automatic spacing and smart punctuation now keep the caret where it belongs, preserve spaces before punctuation, follow the surrounding script, and hold off on spacing after leading digits until you finish typing a list marker or number.
+- **Clearer flipped ribbons in Settings:** When option ribbons flip above the bottom pill in Settings, they now sit over a solid backdrop instead of letting rows show through. Thanks to chumyin.
+- **Platform details and Settings layout:** Notebook storage and backups now have their own Notebook category in Settings, and shortcut hints and file-manager reveal labels now use each platform's native names. Thanks to so1ve.
+- **Popovers that open the right way:** Popovers that flip above their trigger now animate in the matching direction.
+
 ### 1.0.0-alpha.10
 
 Color schemes, an outline rail, code that knows its language, and steadier typing with input methods.
