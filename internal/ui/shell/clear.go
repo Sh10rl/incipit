@@ -15,7 +15,7 @@ import (
 // actions stand where the counts are (away).
 func (s *State) statsClear(c *ui.Context, semantic theme.Theme, size, lineH float32, ink ui.Color, spaceW, sepW, away float32, animate bool) {
 	target := map[bool]float32{true: 1}[s.queryWritten()]
-	sec := ui.Row(c).Key("stat-clear-group").Height(lineH).AlignItems(ui.Center).Clip()
+	sec := ui.Row(c).Key("stat-clear-group").Height(lineH).Shrink(0).AlignItems(ui.Center).Clip()
 	shown := target
 	if animate {
 		shown = sec.AnimateTo("shown", target, components.Glide(components.MotionPanel))

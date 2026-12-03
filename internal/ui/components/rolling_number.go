@@ -63,7 +63,7 @@ func (n *RollingNumber) View(c *ui.Context, key string, value int, size, lineH f
 	}
 	targetW, _ := c.MeasureText(0, ui.Span{Text: Thousands(n.current), Font: theme.UIFontFamily, Size: size, Features: "tnum"})
 	spring := Settle(MotionPanel)
-	box := ui.Box(c.Key(key)).Height(lineH).Clip()
+	box := ui.Box(c.Key(key)).Height(lineH).Shrink(0).Clip()
 	w := targetW
 	if animate {
 		w = box.AnimateTo("w", targetW, spring)
@@ -121,7 +121,7 @@ func (n *RollingNumber) View(c *ui.Context, key string, value int, size, lineH f
 // clip box and returns the current animated width.
 func AnimatedText(c *ui.Context, key, text string, size, lineH float32, ink ui.Color, animate bool) float32 {
 	targetW, _ := c.MeasureText(0, ui.Span{Text: text, Font: theme.UIFontFamily, Size: size})
-	box := ui.Box(c.Key(key)).Height(lineH).Clip()
+	box := ui.Box(c.Key(key)).Height(lineH).Shrink(0).Clip()
 	w := targetW
 	if animate {
 		w = box.AnimateTo("w", targetW, Settle(MotionPanel))
