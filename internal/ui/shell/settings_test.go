@@ -605,11 +605,11 @@ func keyValuesOffered(t *testing.T) (*State, *ui.Tester) {
 	return state, tester
 }
 
-// showThrough is how far the field under the values shows through just
-// over their farthest row, across the card, where the words would show
-// between the ribbons: the most any pixel there is lighter or darker than
+// showThrough is how far the field shows through over the values'
+// farthest row, off by off: across the card, where the words would show
+// between the ribbons, the most any pixel there is lighter or darker than
 // most of them.
-func showThrough(t *testing.T, tester *ui.Tester) float64 {
+func showThrough(t *testing.T, tester *ui.Tester, off float32) float64 {
 	t.Helper()
 	more, ok := tester.Find("17 more")
 	if !ok {
@@ -617,7 +617,7 @@ func showThrough(t *testing.T, tester *ui.Tester) float64 {
 	}
 	img := tester.Image()
 	var lums []float64
-	for y := int(more.Y) - 8; y < int(more.Y)-1; y++ {
+	for y := int(more.Y-off) - 7; y < int(more.Y-off); y++ {
 		for x := 110; x < 600; x++ {
 			r, g, b, _ := img.At(x, y).RGBA()
 			lums = append(lums, (0.2126*float64(r)+0.7152*float64(g)+0.0722*float64(b))/0xffff)
@@ -644,27 +644,40 @@ func TestTheValuesOverAStuckPillStandOnItsGround(t *testing.T) {
 	if state.field.stuck < 0.99 || !state.field.stuckFoot || state.field.opened == nil {
 		t.Fatalf("The open pill should stand stuck at the foot, but stands %v so (foot %v).", state.field.stuck, state.field.stuckFoot)
 	}
-	if most := showThrough(t, tester); most > 0.12 {
+	if most := showThrough(t, tester, 1); most > 0.12 {
 		t.Fatalf("The words under the farthest values show through by %.2f.", most)
 	}
 }
 
 // The values go over the pill as soon as there is no room for them under
 // it, before the pill is stuck at the foot; the backdrop comes in under
-// them as they go, not only once it is stuck.
+// them on the very frame they go over, not as they settle, nor once the
+// pill is stuck; and it ends just past them.
 func TestValuesGoneOverThePillStandOnItsGround(t *testing.T) {
 	state, tester := keyValuesOffered(t)
-	for range 200 {
-		tester.Scroll(380, 470, 0, -4)
-		settle(tester)
-		if state.field.away[0] > 0.99 && state.field.away[1] < 0.01 && state.field.stuck == 0 {
-			if most := showThrough(t, tester); most > 0.12 {
-				t.Fatalf("Gone over the pill before it is stuck, the values show the words under them through by %.2f.", most)
-			}
-			return
+	for range 600 {
+		tester.Scroll(380, 470, 0, -1.5)
+		tester.Advance(16 * time.Millisecond)
+		tester.Frame()
+		more, ok := tester.Find("17 more")
+		pill, _ := tester.Find("Search")
+		if !ok || more.Y > pill.Y {
+			continue
 		}
+		if state.field.stuck > 0 {
+			t.Fatalf("The values should go over the pill before it is stuck, not %v stuck.", state.field.stuck)
+		}
+		if most := showThrough(t, tester, 1); most > 0.12 {
+			t.Fatalf("On the frame the values go over the pill, the words under them show through by %.2f.", most)
+		}
+		// The backdrop fades just past them: what stands well over them
+		// is not put under it.
+		if far := showThrough(t, tester, 60); far < 0.3 {
+			t.Fatalf("The backdrop should end just past the values, but the field well over them shows by only %.2f.", far)
+		}
+		return
 	}
-	t.Fatal("The values should go over the pill before it is stuck at the foot.")
+	t.Fatal("The values should go over the pill as it nears the foot.")
 }
 
 func abs64(v float64) float64 {

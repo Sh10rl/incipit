@@ -395,9 +395,15 @@ func (s *State) fieldView(c *ui.Context, semantic theme.Theme, look stageLook, x
 	// the other side, over the field, before the pill is stuck at that
 	// edge: the backdrop comes in under it as it goes over, on its own
 	// clock, rather than only once the pill is stuck.
+	// It comes in on the very frame they go over, as they do, and eases
+	// out only as they come back.
 	var flip float32
 	if !listed {
-		if over := s.field.away[0] - s.field.away[1]; over > 0 {
+		over := s.field.away[0] - s.field.away[1]
+		if away[0] != away[1] {
+			over = map[bool]float32{true: 1, false: -1}[away[0]]
+		}
+		if over > 0 {
 			atFoot, flip = true, over
 		} else if over < 0 {
 			atFoot, flip = false, -over
@@ -497,7 +503,7 @@ func (s *State) fieldView(c *ui.Context, semantic theme.Theme, look stageLook, x
 				})
 		}
 		if shown > 0 {
-			s.pillBackdrop(c, semantic, w, edge, baseEdge, ribbonFade, shown, atFoot, listed)
+			s.pillBackdrop(c, semantic, w, edge, backdropFade*k, ribbonFade, shown, atFoot, listed)
 		}
 		s.horizonView(c, semantic, stageRect{X: w/2 - pill.W/2, Y: py, W: pill.W, H: pill.H}, rl, w, k, animate)
 	})
@@ -508,9 +514,9 @@ func (s *State) fieldView(c *ui.Context, semantic theme.Theme, look stageLook, x
 // its foot, as far as edge. With nothing offered, it
 // fades from that edge over all of it, as a bar's edge does; what the
 // pill offers over the field stands on it whole, as far as edge, and it
-// fades only past it, over as far again as the pill's own (fade), so a
-// row of ribbons far from the pill is not left over what passes under
-// it. In list view it also catches pointer hits as far as edge, over the
+// fades only past it, over fade, so a row of ribbons far from the pill
+// is not left over what passes under it, and what stands past them is
+// not put under it too. In list view it also catches pointer hits as far as edge, over the
 // blurred strip and its expanded ribbons area, so clicks do not pass
 // through to cards underneath, clearing pill focus instead when no ribbon
 // or pill control is hit.
@@ -555,6 +561,10 @@ func (s *State) pillBackdrop(c *ui.Context, semantic theme.Theme, w, edge, fade,
 		place(b, 0)
 	}
 }
+
+// backdropFade is how far, at the reference type size, the backdrop
+// under what the pill offers fades past its farthest row.
+const backdropFade = 32
 
 // softEdge is how strong the ground is where a soft scroll edge starts,
 // as glass.ScrollEdge lays it.
