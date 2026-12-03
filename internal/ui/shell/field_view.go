@@ -391,6 +391,18 @@ func (s *State) fieldView(c *ui.Context, semantic theme.Theme, look stageLook, x
 		s.field.stuck = components.Follow(view, "stuck", s.field.stuck, components.MotionQuick)
 	}
 	atFoot := s.field.stuckFoot
+	// What the pill offers toward an edge with no room for it goes over to
+	// the other side, over the field, before the pill is stuck at that
+	// edge: the backdrop comes in under it as it goes over, on its own
+	// clock, rather than only once the pill is stuck.
+	var flip float32
+	if !listed {
+		if over := s.field.away[0] - s.field.away[1]; over > 0 {
+			atFoot, flip = true, over
+		} else if over < 0 {
+			atFoot, flip = false, -over
+		}
+	}
 	baseEdge, rawExtra := py+pill.H+rl.heldBelow+10*k, max(0, rl.below-rl.heldBelow)
 	// The backdrop reaches over what the pill offers on the side away
 	// from the edge it is stuck at.
@@ -415,7 +427,13 @@ func (s *State) fieldView(c *ui.Context, semantic theme.Theme, look stageLook, x
 	} else {
 		view.Jump("backdrop-ribbons", ribbonTarget)
 	}
-	ribbonFade = max(0, min(1, ribbonFade)) * s.field.offered * (1 - s.field.away[side])
+	if rawExtra == 0 {
+		flip = 0
+	}
+	ribbonFade = max(0, min(1, max(ribbonFade, flip))) * s.field.offered * (1 - s.field.away[side])
+	// How much of the backdrop shows: as the pill is stuck, or as what it
+	// offers has gone over the field.
+	shown := max(s.field.stuck, flip*s.field.offered)
 	ribbonSpan := s.field.backdropSpan
 	if ribbonFade <= 0.001 {
 		ribbonFade = 0
@@ -478,15 +496,16 @@ func (s *State) fieldView(c *ui.Context, semantic theme.Theme, look stageLook, x
 					s.field.edges.Paint(p, r, ground, topFade, bottomFade)
 				})
 		}
-		if s.field.stuck > 0 {
-			s.pillBackdrop(c, semantic, w, edge, baseEdge, ribbonFade, atFoot, listed)
+		if shown > 0 {
+			s.pillBackdrop(c, semantic, w, edge, baseEdge, ribbonFade, shown, atFoot, listed)
 		}
 		s.horizonView(c, semantic, stageRect{X: w/2 - pill.W/2, Y: py, W: pill.W, H: pill.H}, rl, w, k, animate)
 	})
 }
 
-// pillBackdrop is what the stuck pill stands on, reaching from the
-// window's top, or its foot, as far as edge. With nothing offered, it
+// pillBackdrop is what the stuck pill stands on, or what it offers over
+// the field, shown as much as shown, reaching from the window's top, or
+// its foot, as far as edge. With nothing offered, it
 // fades from that edge over all of it, as a bar's edge does; what the
 // pill offers over the field stands on it whole, as far as edge, and it
 // fades only past it, over as far again as the pill's own (fade), so a
@@ -495,7 +514,7 @@ func (s *State) fieldView(c *ui.Context, semantic theme.Theme, look stageLook, x
 // blurred strip and its expanded ribbons area, so clicks do not pass
 // through to cards underneath, clearing pill focus instead when no ribbon
 // or pill control is hit.
-func (s *State) pillBackdrop(c *ui.Context, semantic theme.Theme, w, edge, fade, ribbonFade float32, foot, listed bool) {
+func (s *State) pillBackdrop(c *ui.Context, semantic theme.Theme, w, edge, fade, ribbonFade, shown float32, foot, listed bool) {
 	held := edge * ribbonFade
 	reach := edge + fade*ribbonFade
 	place := func(b ui.Element, from float32) {
@@ -509,9 +528,9 @@ func (s *State) pillBackdrop(c *ui.Context, semantic theme.Theme, w, edge, fade,
 	if foot {
 		mask.Angle = 0
 	}
-	tintOpacity := s.field.stuck * (1 - 0.18*ribbonFade)
+	tintOpacity := shown * (1 - 0.18*ribbonFade)
 	b := ui.Box(c).Key("pill-backdrop-0").Absolute().Left(0).Size(w, reach).
-		Opacity(s.field.stuck).IgnoreInput(true).Material(glass.Blur{Radius: 8, Mask: &mask})
+		Opacity(shown).IgnoreInput(true).Material(glass.Blur{Radius: 8, Mask: &mask})
 	place(b, 0)
 	// Under the ribbons, the ground as strong as the soft edge is where it
 	// starts, so the two meet with no seam.

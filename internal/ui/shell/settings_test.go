@@ -582,10 +582,10 @@ func (w wordySettings) SectionView(c *ui.Context, _ theme.Theme, id string, _ Se
 	}
 }
 
-// Stuck at the foot with a key's values offered over it, the field
-// passing under them is covered as far as the farthest row: the words of
-// the settings under it do not show through between the ribbons.
-func TestTheValuesOverAStuckPillStandOnItsGround(t *testing.T) {
+// keyValuesOffered is the settings, full of words, with Key open and one
+// of its 40 values taken, in a window 760 by 940.
+func keyValuesOffered(t *testing.T) (*State, *ui.Tester) {
+	t.Helper()
 	state, library, tester := onField(t, 760, 940)
 	for i := range 40 {
 		library.keys = append(library.keys, fmt.Sprintf("⌘%c%d", 'A'+i%26, i/26))
@@ -602,6 +602,40 @@ func TestTheValuesOverAStuckPillStandOnItsGround(t *testing.T) {
 	settle(tester)
 	tester.Key(ui.Cmd, ui.KeyK)
 	settle(tester)
+	return state, tester
+}
+
+// showThrough is how far the field under the values shows through just
+// over their farthest row, across the card, where the words would show
+// between the ribbons: the most any pixel there is lighter or darker than
+// most of them.
+func showThrough(t *testing.T, tester *ui.Tester) float64 {
+	t.Helper()
+	more, ok := tester.Find("17 more")
+	if !ok {
+		t.Fatalf("The values should be offered: %v", tester.Texts())
+	}
+	img := tester.Image()
+	var lums []float64
+	for y := int(more.Y) - 8; y < int(more.Y)-1; y++ {
+		for x := 110; x < 600; x++ {
+			r, g, b, _ := img.At(x, y).RGBA()
+			lums = append(lums, (0.2126*float64(r)+0.7152*float64(g)+0.0722*float64(b))/0xffff)
+		}
+	}
+	ground := slices.Sorted(slices.Values(lums))[len(lums)/2]
+	var most float64
+	for _, l := range lums {
+		most = max(most, abs64(l-ground))
+	}
+	return most
+}
+
+// Stuck at the foot with a key's values offered over it, the field
+// passing under them is covered as far as the farthest row: the words of
+// the settings under it do not show through between the ribbons.
+func TestTheValuesOverAStuckPillStandOnItsGround(t *testing.T) {
+	state, tester := keyValuesOffered(t)
 	for range 15 {
 		tester.Scroll(380, 470, 0, -30)
 		tester.Frame()
@@ -610,27 +644,27 @@ func TestTheValuesOverAStuckPillStandOnItsGround(t *testing.T) {
 	if state.field.stuck < 0.99 || !state.field.stuckFoot || state.field.opened == nil {
 		t.Fatalf("The open pill should stand stuck at the foot, but stands %v so (foot %v).", state.field.stuck, state.field.stuckFoot)
 	}
-	more, ok := tester.Find("17 more")
-	if !ok {
-		t.Fatalf("The values should be offered over the pill: %v", tester.Texts())
+	if most := showThrough(t, tester); most > 0.12 {
+		t.Fatalf("The words under the farthest values show through by %.2f.", most)
 	}
-	img := tester.Image()
-	lum := func(x, y int) float64 {
-		r, g, b, _ := img.At(x, y).RGBA()
-		return (0.2126*float64(r) + 0.7152*float64(g) + 0.0722*float64(b)) / 0xffff
-	}
-	ground := lum(int(more.X+more.W+40), int(more.Y+more.H)+60)
-	// Just over the farthest row, across the card, where the words would
-	// show between the ribbons.
-	var most float64
-	for y := int(more.Y) - 8; y < int(more.Y)-1; y++ {
-		for x := 110; x < 600; x++ {
-			most = max(most, abs64(lum(x, y)-ground))
+}
+
+// The values go over the pill as soon as there is no room for them under
+// it, before the pill is stuck at the foot; the backdrop comes in under
+// them as they go, not only once it is stuck.
+func TestValuesGoneOverThePillStandOnItsGround(t *testing.T) {
+	state, tester := keyValuesOffered(t)
+	for range 200 {
+		tester.Scroll(380, 470, 0, -4)
+		settle(tester)
+		if state.field.away[0] > 0.99 && state.field.away[1] < 0.01 && state.field.stuck == 0 {
+			if most := showThrough(t, tester); most > 0.12 {
+				t.Fatalf("Gone over the pill before it is stuck, the values show the words under them through by %.2f.", most)
+			}
+			return
 		}
 	}
-	if most > 0.12 {
-		t.Fatalf("The words under the farthest values show through by %.2f over the ground.", most)
-	}
+	t.Fatal("The values should go over the pill before it is stuck at the foot.")
 }
 
 func abs64(v float64) float64 {
