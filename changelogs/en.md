@@ -1,3 +1,14 @@
+### 1.0.0-alpha.12
+
+Sheet Info, honest modified times, steadier drawing, and fixes for Linux, Windows and narrow windows.
+
+- **Sheet Info:** Open Sheet Info (`⌘⇧I` / `Ctrl+Shift+I`, from a sheet's menu, File, or the word count at the desk's foot) to see when a sheet was created, edited and last viewed, where it is filed, and its full text counts. Thanks to chumyin.
+- **Opening a sheet leaves its edited time alone:** Moving the caret or opening a sheet no longer counts as an edit or updates its modified time. Thanks to chumyin.
+- **Readable counts in narrow windows:** When space beside the search pill gets tight, the word count now steps aside whole instead of clipping the numbers and Clear button. Thanks to chumyin.
+- **Cleaner pastes from code editors:** Pasting syntax-highlighted HTML from code editors no longer turns inline CSS styles into stray bold or italic marks inside preformatted blocks. Thanks to so1ve.
+- **Window redraw crash fix:** Fixed a crash that could occur during incremental redraws after a window's scene shrank and regrew. Thanks to glazec.
+- **Linux and Windows rendering fixes:** Nested context submenus now stay anchored beside their parent menu on Wayland, and glyph outlines are extracted properly on Linux and Windows. Thanks to so1ve.
+
 ### 1.0.0-alpha.11
 
 Upright photos, smoother selection across wide blocks, steadier CJK typing, and tidier Settings and platform details.
