@@ -302,3 +302,97 @@ func TestDoubleTildeStrikethrough(t *testing.T) {
 		}
 	}
 }
+
+func TestTypingInsideEmptyBalancedDelimitersOpensMark(t *testing.T) {
+	left := vocab.Move{Unit: vocab.ByGrapheme, Dir: vocab.Backward}
+	for _, tc := range []struct {
+		delims string
+		back   int
+		typed  string
+		want   string
+		mark   doc.MarkKind
+	}{
+		{"****", 2, "bold", "bold", profile.Strong},
+		{"____", 2, "bold", "bold", profile.Strong},
+		{"~~~~", 2, "gone", "gone", profile.Strike},
+		{"``", 1, "code", "code", profile.CodeMark},
+		{"**", 1, "em", "em", profile.Emphasis},
+		{"__", 1, "em", "em", profile.Emphasis},
+		{"**", 0, "bold", "bold", profile.Strong},
+		{"~~", 1, "x", "~x~", 0},
+	} {
+		t.Run(tc.delims+"/"+tc.typed, func(t *testing.T) {
+			p := open(t)
+			p.typeText(tc.delims)
+			for range tc.back {
+				p.do(left)
+			}
+			p.typeText(tc.typed)
+			content := p.e.Snapshot().Root().Slot(0).Child(0).Slot(0).Content()
+			if got := content.Text(); got != tc.want {
+				t.Fatalf("text = %q, want %q", got, tc.want)
+			}
+			ms := content.MarksAt(1)
+			has := ms != nil && ms.Has(tc.mark)
+			if tc.mark != 0 && !has {
+				t.Fatalf("marks = %v, want %v", ms, tc.mark)
+			}
+			if tc.mark == 0 && ms != nil && (ms.Has(profile.Strike) || ms.Has(profile.Strong) || ms.Has(profile.Emphasis) || ms.Has(profile.CodeMark)) {
+				t.Fatalf("unexpected mark %v for literal text", ms)
+			}
+		})
+	}
+
+	// IME commit inside an empty balanced delimiter pair between CJK text.
+	p := open(t)
+	p.typeText("这是****测试")
+	for range 4 {
+		p.do(left)
+	}
+	p.do(vocab.Type{Text: "加粗"})
+	content := p.e.Snapshot().Root().Slot(0).Child(0).Slot(0).Content()
+	if got := content.Text(); got != "这是加粗测试" {
+		t.Fatalf("IME text = %q, want %q", got, "这是加粗测试")
+	}
+	if ms := content.MarksAt(len("这是") + 1); ms == nil || !ms.Has(profile.Strong) {
+		t.Fatalf("IME marks at 加粗 = %v, want Strong", ms)
+	}
+	if ms := content.MarksAt(1); ms != nil && ms.Has(profile.Strong) {
+		t.Fatalf("surrounding CJK got marked: %v", ms)
+	}
+
+	// Code fences and horizontal rules remain intact.
+	p = open(t)
+	p.typeText("```")
+	p.do(vocab.Break{})
+	p.want("page(code())")
+
+	p = open(t)
+	p.typeText("****")
+	p.do(vocab.Break{})
+	p.want("page(divider() paragraph())")
+
+	// Underscore pairs hugging words stay literal identifiers.
+	for _, tc := range []struct {
+		text string
+		back int
+		want string
+	}{
+		{"foo__bar", 4, "foo_x_bar"},
+		{"foo____bar", 5, "foo__x__bar"},
+	} {
+		p = open(t)
+		p.typeText(tc.text)
+		for range tc.back {
+			p.do(left)
+		}
+		p.typeText("x")
+		content = p.e.Snapshot().Root().Slot(0).Child(0).Slot(0).Content()
+		if got := content.Text(); got != tc.want {
+			t.Fatalf("word text = %q, want %q", got, tc.want)
+		}
+		if ms := content.MarksAt(strings.Index(tc.want, "x")); ms != nil && (ms.Has(profile.Emphasis) || ms.Has(profile.Strong)) {
+			t.Fatalf("word underscores got marked: %v", ms)
+		}
+	}
+}

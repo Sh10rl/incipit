@@ -69,12 +69,12 @@ type inlineConfig struct {
 type runKinds struct {
 	em, strong   policy.KeyedKind[run, byte]
 	half         policy.KeyedKind[half, byte]
-	open         policy.KeyedKind[run, doc.MarkKind]
+	open, empty  policy.KeyedKind[run, doc.MarkKind]
 	code, strike *policy.FactKind[run]
 }
 
 func (k *runKinds) all() []policy.FactID {
-	return []policy.FactID{k.em.Kind(), k.strong.Kind(), k.half.Kind(), k.open.Kind(), k.code.Kind(), k.strike.Kind()}
+	return []policy.FactID{k.em.Kind(), k.strong.Kind(), k.half.Kind(), k.open.Kind(), k.empty.Kind(), k.code.Kind(), k.strike.Kind()}
 }
 
 func markOfRun(r run) doc.MarkKind {
@@ -99,6 +99,16 @@ type openRun struct {
 
 func isSpace(b byte) bool { return b == ' ' || b == '\t' || b == '\n' }
 
+func delimEdges(t string, i, n int, c byte) (prevWord, nextWord, prevHugs, nextHugs bool) {
+	prev, _ := utf8.DecodeLastRuneInString(t[:i])
+	prevWord = i > 0 && vocab.ClassOf(prev)&vocab.ClassWord != 0
+	next, _ := utf8.DecodeRuneInString(t[i+n:])
+	nextWord = i+n < len(t) && vocab.ClassOf(next)&vocab.ClassWord != 0
+	prevHugs = prevWord && (c == '_' || vocab.ClassOf(prev)&vocab.ClassCJK == 0)
+	nextHugs = nextWord && (c == '_' || vocab.ClassOf(next)&vocab.ClassCJK == 0)
+	return prevWord, nextWord, prevHugs, nextHugs
+}
+
 // analyzeRuns finds the unclosed delimiter runs of one line. Code spans
 // hide other delimiters; closed pairs are not facts (they were text the
 // user kept, such as pasted Markdown, which the importer handles).
@@ -111,7 +121,7 @@ func analyzeRuns(cfg inlineConfig, k *runKinds) func(u *policy.Unit, e *policy.E
 		base := u.From
 		end := base + len(t)
 		var stack []openRun
-		var waits []openRun
+		var waits, empties []openRun
 		code := -1
 		codeWait := false
 		for i := 0; i < len(t); {
@@ -120,6 +130,12 @@ func analyzeRuns(cfg inlineConfig, k *runKinds) func(u *policy.Unit, e *policy.E
 				// Only a lone backtick delimits code; longer strings are
 				// fences or literal.
 				if n := len(t[i:]) - len(strings.TrimLeft(t[i:], "`")); n > 1 {
+					if n == 2 && code < 0 {
+						_, _, prevHugs, nextHugs := delimEdges(t, i, n, c)
+						if !prevHugs && !nextHugs {
+							empties = append(empties, openRun{char: '`', n: 1, start: i, half: -1})
+						}
+					}
 					i += n
 					continue
 				}
@@ -128,10 +144,7 @@ func analyzeRuns(cfg inlineConfig, k *runKinds) func(u *policy.Unit, e *policy.E
 					codeWait = false
 				} else {
 					code = i
-					prev, _ := utf8.DecodeLastRuneInString(t[:i])
-					prevWord := i > 0 && vocab.ClassOf(prev)&vocab.ClassWord != 0
-					next, _ := utf8.DecodeRuneInString(t[i+1:])
-					nextWord := i+1 < len(t) && vocab.ClassOf(next)&vocab.ClassWord != 0
+					prevWord, nextWord, _, _ := delimEdges(t, i, 1, c)
 					codeWait = !prevWord && !nextWord
 				}
 				i++
@@ -166,14 +179,16 @@ func analyzeRuns(cfg inlineConfig, k *runKinds) func(u *policy.Unit, e *policy.E
 							waits = append(waits[:w], waits[w+1:]...)
 						}
 					}
+					for em := len(empties) - 1; em >= 0; em-- {
+						if empties[em].start >= o.start {
+							empties = append(empties[:em], empties[em+1:]...)
+						}
+					}
 					closed = true
 					break
 				}
 			}
-			prev, _ := utf8.DecodeLastRuneInString(t[:i])
-			prevWord := i > 0 && vocab.ClassOf(prev)&vocab.ClassWord != 0
-			next, _ := utf8.DecodeRuneInString(t[i+n:])
-			nextWord := i+n < len(t) && vocab.ClassOf(next)&vocab.ClassWord != 0
+			prevWord, nextWord, prevHugs, nextHugs := delimEdges(t, i, n, c)
 			intraword := c == '_' && prevWord
 			valid := !closed && !intraword && n <= 2 && !(c == '~' && n != 2)
 			if valid && !nextSpace {
@@ -185,9 +200,14 @@ func analyzeRuns(cfg inlineConfig, k *runKinds) func(u *policy.Unit, e *policy.E
 			// written without spaces between words, as CJK is, has no word
 			// edge to hug: an asterisk or tilde right after it waits as after
 			// a space. An underscore never opens within a word.
-			prevHugs := prevWord && (c == '_' || vocab.ClassOf(prev)&vocab.ClassCJK == 0)
 			if valid && !prevHugs && !nextWord {
 				waits = append(waits, openRun{char: c, n: n, start: i, half: -1})
+			}
+			// An even-length empty delimiter pair not hugging adjacent words
+			// opens its mark as soon as content is typed at its midpoint.
+			if !closed && !intraword && !prevHugs && !nextHugs &&
+				((c == '*' || c == '_') && (n == 2 || n == 4) || c == '~' && n == 4) {
+				empties = append(empties, openRun{char: c, n: n / 2, start: i, half: -1})
 			}
 			i += n
 		}
@@ -200,6 +220,11 @@ func analyzeRuns(cfg inlineConfig, k *runKinds) func(u *policy.Unit, e *policy.E
 		for _, o := range waits {
 			data := run{Char: o.char, N: o.n}
 			e.Fact(k.open.Span(base+o.start, base+o.start+o.n, data))
+		}
+		for _, o := range empties {
+			data := run{Char: o.char, N: o.n}
+			mid := base + o.start + o.n
+			e.Fact(k.empty.Delimited(base+o.start, mid, mid, base+o.start+2*o.n, data))
 		}
 		for _, o := range stack {
 			data := run{Char: o.char, N: o.n}

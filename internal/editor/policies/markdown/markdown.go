@@ -39,6 +39,7 @@ var Policy = policy.Define("markdown", func(p *policy.P) {
 		strong: policy.KeyedFacts(p, "strong", char),
 		half:   policy.KeyedFacts(p, "half", func(h half) byte { return h.Char }),
 		open:   policy.KeyedFacts(p, "open", markOfRun),
+		empty:  policy.KeyedFacts(p, "empty", markOfRun),
 		code:   policy.Facts[run](p, "code"),
 		strike: policy.Facts[run](p, "strike"),
 	}
@@ -80,7 +81,9 @@ var Policy = policy.Define("markdown", func(p *policy.P) {
 	// closes as it opens. Notation edits the signs from there.
 	content := policy.TypedClass(vocab.ClassWord | vocab.ClassDigit | vocab.ClassCJK)
 	open := func(name string, mark doc.MarkKind) {
-		policy.On(p, "open-"+name, content, k.open.Key(mark).Behind(), openMark(mark)).When(policy.Prose)
+		policy.On(p, "open-"+name, content,
+			policy.Or(k.open.Key(mark).Behind(), k.empty.Key(mark).Empty()),
+			openMark(mark)).When(policy.Prose)
 	}
 	if inline.Asterisks || inline.Underscores {
 		open("emphasis", profile.Emphasis)
