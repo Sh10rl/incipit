@@ -183,7 +183,8 @@ func TestAMarkOpensRightAfterCJK(t *testing.T) {
 	}{
 		{"放*内", "放内", profile.Emphasis},
 		{"放**内", "放内", profile.Strong},
-		{"放~内", "放内", profile.Strike},
+		{"放~~内", "放内", profile.Strike},
+		{"放~内", "放~内", 0},
 		{"日本*語", "日本語", profile.Emphasis},
 		{"word*em", "word*em", 0},
 		{"放_内", "放_内", 0},
@@ -218,7 +219,7 @@ func TestMidLineInlineMarkupOpensAndCloses(t *testing.T) {
 		{"emphasis before space", "hello  world", 6, "*mid*", "hello mid world", profile.Emphasis},
 		{"strong before space", "hello  world", 6, "**mid**", "hello mid world", profile.Strong},
 		{"code before space", "hello  world", 6, "`mid`", "hello mid world", profile.CodeMark},
-		{"strike before space", "hello  world", 6, "~mid~", "hello mid world", profile.Strike},
+		{"strike before space", "hello  world", 6, "~~mid~~", "hello mid world", profile.Strike},
 		{"emphasis inside parens", "hello  world", 6, "(*mid*", "hello (mid) world", profile.Emphasis},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -253,4 +254,51 @@ func TestMidLineLiteralDelimitersStayLiteral(t *testing.T) {
 	p = open(t)
 	p.typeText("2 * 3 4*")
 	p.want("page(paragraph(2 * 3 4*))")
+}
+
+func TestDoubleTildeStrikethrough(t *testing.T) {
+	// Typing ~~text~~ marks text with Strike and stops the mark after closing.
+	p := open(t)
+	p.typeText("~~gone~~ after")
+	content := p.e.Snapshot().Root().Slot(0).Child(0).Slot(0).Content()
+	if got := content.Text(); got != "gone after" {
+		t.Fatalf("text = %q, want %q", got, "gone after")
+	}
+	if ms := content.MarksAt(1); ms == nil || !ms.Has(profile.Strike) {
+		t.Fatalf("marks at gone = %v, want Strike", ms)
+	}
+	if ms := content.MarksAt(6); ms != nil && ms.Has(profile.Strike) {
+		t.Fatalf("marks after closing = %v, want no Strike", ms)
+	}
+
+	// Prepending ~~ before existing text and typing ~~ after closes via half-closer.
+	p = open(t)
+	p.typeText("word")
+	left := vocab.Move{Unit: vocab.ByGrapheme, Dir: vocab.Backward}
+	for range len("word") {
+		p.do(left)
+	}
+	p.typeText("~~")
+	p.do(vocab.Move{Unit: vocab.ToPageEdge, Dir: vocab.Forward})
+	p.typeText("~~")
+	content = p.e.Snapshot().Root().Slot(0).Child(0).Slot(0).Content()
+	if got := content.Text(); got != "word" {
+		t.Fatalf("wrapped text = %q, want %q", got, "word")
+	}
+	if ms := content.MarksAt(1); ms == nil || !ms.Has(profile.Strike) {
+		t.Fatalf("wrapped marks = %v, want Strike", ms)
+	}
+
+	// Single-tilde prose stays literal with no Strike mark.
+	for _, literal := range []string{"~100", "~word~", "~/path"} {
+		p = open(t)
+		p.typeText(literal)
+		content = p.e.Snapshot().Root().Slot(0).Child(0).Slot(0).Content()
+		if got := content.Text(); got != literal {
+			t.Fatalf("literal text = %q, want %q", got, literal)
+		}
+		if ms := content.MarksAt(2); ms != nil && ms.Has(profile.Strike) {
+			t.Fatalf("marks for %q = %v, want no Strike", literal, ms)
+		}
+	}
 }

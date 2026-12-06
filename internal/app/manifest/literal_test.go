@@ -24,7 +24,7 @@ func inCode(t *testing.T, before string) *page {
 // the code aside.
 func TestInlineCodeKeepsTypedSyntaxAsTyped(t *testing.T) {
 	for _, before := range []string{"", "q "} {
-		for _, typed := range []string{"$x", "$$", "*b*", "**b**", "_b_", "~s~", "## ", "- ", "> ", "1. ", "* "} {
+		for _, typed := range []string{"$x", "$$", "*b*", "**b**", "_b_", "~~s~~", "## ", "- ", "> ", "1. ", "* "} {
 			p := inCode(t, before)
 			p.typeText(typed)
 			p.want("page(paragraph(" + before + "<" + typed + ">))")

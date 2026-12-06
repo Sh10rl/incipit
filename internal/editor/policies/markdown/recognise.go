@@ -154,7 +154,7 @@ func analyzeRuns(cfg inlineConfig, k *runKinds) func(u *policy.Unit, e *policy.E
 					if o.char != c {
 						continue
 					}
-					if o.n == 2 && n == 1 && c != '~' {
+					if o.n == 2 && n == 1 {
 						// A half closer: the second delimiter is still to
 						// come.
 						stack[j].half = i
@@ -175,7 +175,7 @@ func analyzeRuns(cfg inlineConfig, k *runKinds) func(u *policy.Unit, e *policy.E
 			next, _ := utf8.DecodeRuneInString(t[i+n:])
 			nextWord := i+n < len(t) && vocab.ClassOf(next)&vocab.ClassWord != 0
 			intraword := c == '_' && prevWord
-			valid := !closed && !intraword && n <= 2 && !(c == '~' && n != 1)
+			valid := !closed && !intraword && n <= 2 && !(c == '~' && n != 2)
 			if valid && !nextSpace {
 				stack = append(stack, openRun{char: c, n: n, start: i, half: -1})
 			}
@@ -207,6 +207,9 @@ func analyzeRuns(cfg inlineConfig, k *runKinds) func(u *policy.Unit, e *policy.E
 			switch {
 			case o.char == '~':
 				e.Fact(k.strike.Delimited(from, inner, end, end, data))
+				if o.half >= 0 {
+					e.Fact(k.half.Span(base+o.half, base+o.half+1, half{Char: o.char}))
+				}
 			case o.n == 1:
 				e.Fact(k.em.Delimited(from, inner, end, end, data))
 			default:

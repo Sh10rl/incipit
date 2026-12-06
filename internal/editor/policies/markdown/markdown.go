@@ -71,7 +71,8 @@ var Policy = policy.Define("markdown", func(p *policy.P) {
 		policy.On(p, "close-code", policy.Typed("`"), past(k.code.Subject), closeRun(profile.CodeMark, false))
 	}
 	if inline.Strike {
-		policy.On(p, "close-strike", policy.Typed("~"), past(k.strike.Subject), closeRun(profile.Strike, false)).When(policy.Prose, noSpace)
+		policy.On(p, "close-strike", policy.Typed("~"), k.strike.Inside(), closeRun(profile.Strike, true)).
+			When(policy.Prose, policy.Behind(k.half.Key('~')))
 	}
 
 	// Opening delimiters: content typed right after an unclosed opener

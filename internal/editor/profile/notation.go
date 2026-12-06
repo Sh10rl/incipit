@@ -19,7 +19,7 @@ var (
 	EmphasisSpellings = []Spelling{"*", "_"}
 	StrongSpellings   = []Spelling{"**", "__"}
 	CodeSpellings     = []Spelling{"`"}
-	StrikeSpellings   = []Spelling{"~"}
+	StrikeSpellings   = []Spelling{"~~"}
 
 	QuoteSpelling          Spelling = ">"
 	BulletSpellings                 = []Spelling{"-", "*", "+"}

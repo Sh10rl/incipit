@@ -27,7 +27,7 @@ import (
 // alphabet is what random typing draws from: words, spaces, the Markdown
 // triggers, soft punctuation and CJK.
 var alphabet = []string{
-	"a", "b", "c", "word", " ", " ", "*", "**", "_", "`", "~", "$", "#", "# ", "## ", "> ", "- ", "1. ",
+	"a", "b", "c", "word", " ", " ", "*", "**", "_", "`", "~", "~~", "$", "#", "# ", "## ", "> ", "- ", "1. ",
 	"[ ] ", "```", "---", "$$", ".", ",", "中", "文", "。", "é", "\n",
 }
 
@@ -287,7 +287,7 @@ func richPage(t *testing.T, reveal string) *page {
 	p := revealed(t, reveal)
 	p.typeText("## Head")
 	p.do(vocab.Break{})
-	p.typeText("plain **bold** and *em* with `code` and ~gone~ end")
+	p.typeText("plain **bold** and *em* with `code` and ~~gone~~ end")
 	p.do(vocab.Break{})
 	p.typeText("---")
 	p.do(vocab.Break{})

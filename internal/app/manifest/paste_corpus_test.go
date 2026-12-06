@@ -102,8 +102,8 @@ func TestTypedMarkdownEqualsPasted(t *testing.T) {
 		},
 		{
 			name:  "inline marks and formula",
-			typed: []step{{text: "Say *em* and **bold** and `code` and ~strike~ and $x^2"}, {intent: vocab.Leave{}}, {text: "$."}},
-			md:    "Say *em* and **bold** and `code` and ~strike~ and $x^2$.",
+			typed: []step{{text: "Say *em* and **bold** and `code` and ~~strike~~ and $x^2"}, {intent: vocab.Leave{}}, {text: "$."}},
+			md:    "Say *em* and **bold** and `code` and ~~strike~~ and $x^2$.",
 		},
 		{
 			name:  "underscore marks",

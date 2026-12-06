@@ -108,6 +108,8 @@ func TestTypedMarkdownBecomesStructure(t *testing.T) {
 		{"a *b* c", "page(paragraph(a <b> c))"},
 		{"a **b** c", "page(paragraph(a <b> c))"},
 		{"x `y` z", "page(paragraph(x <y> z))"},
+		{"a ~~b~~ c", "page(paragraph(a <b> c))"},
+		{"a ~b~ c", "page(paragraph(a ~b~ c))"},
 		{"p $x\t$ q", "page(paragraph(p formula(x) q))"},
 	}
 	for _, c := range cases {
