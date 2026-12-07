@@ -11,6 +11,7 @@ import (
 	"github.com/caelyreth/incipit/internal/editor/doc"
 	"github.com/caelyreth/incipit/internal/editor/profile"
 	"github.com/caelyreth/incipit/internal/editor/vocab"
+	"github.com/caelyreth/incipit/internal/ui/components"
 	"github.com/caelyreth/incipit/internal/ui/theme"
 	"github.com/egoist/mygo/ui"
 )
@@ -430,7 +431,7 @@ func TestDragOntoShorterLineRevealsHeadAcross(t *testing.T) {
 
 func TestCodeRevealAcrossUsesViewCoordinatesAndWholeSelectionPanelWidth(t *testing.T) {
 	longLine := strings.Repeat("abcdefghij", 15)
-	el, _, codeFn := scrolledCodePage(t, "```go", longLine)
+	el, tt, codeFn := scrolledCodePage(t, "```go", longLine)
 
 	code := codeFn()
 	sc := el.codeScroll(code, true)
@@ -440,11 +441,31 @@ func TestCodeRevealAcrossUsesViewCoordinatesAndWholeSelectionPanelWidth(t *testi
 		t.Fatalf("scrolled panelOf = %v (ok=%v), want full panel width %v", panelRect, ok, wantW)
 	}
 
+	checkEdge := func(key ui.Key, offset int, x float32) {
+		t.Helper()
+		from := sc.X
+		tt.Key(0, key)
+		tt.Advance(components.MotionNormal / 2)
+		mid := sc.X
+		tt.Advance(components.MotionNormal / 2)
+		tt.Frame()
+		if mid <= min(from, x) || mid >= max(from, x) || sc.X != x {
+			t.Fatalf("%v: scroll %v → %v → %v, want %v", key, from, mid, sc.X, x)
+		}
+		if pos := el.Editor.Selection().Head.Pos; pos.Node != code.pres.Unit || pos.Offset != offset {
+			t.Fatalf("%v: caret at %v, want offset %d in the code", key, pos, offset)
+		}
+	}
+	checkEdge(ui.KeyHome, 0, 0)
+	checkEdge(ui.KeyEnd, len(longLine), code.across)
+
 	// With scroll at 0 and caret inside u.view.W - 2*Body - margin, revealAcross
 	// must not trigger a premature scroll just because s.left was added.
-	sc.X = 0
-	sc.Glide.Cancel()
-	placeAcross(code, 0)
+	tt.SetPreferences(ui.Preferences{ReduceMotion: true})
+	tt.Key(0, ui.KeyHome)
+	if sc.X != 0 || sc.Glide.Moving() {
+		t.Fatal("with reduced motion the start of the line was not revealed immediately")
+	}
 	s := code.surfaces[0]
 	room := el.Editor.metrics.Body * 2
 	const margin = 8

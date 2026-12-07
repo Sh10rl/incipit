@@ -247,6 +247,6 @@ func (t *Layout) revealBand(h Host, u *Unit, from, w float32, now time.Time) {
 		// A reveal takes the table across from the wheel's notches still on
 		// their way.
 		ts.Wheel.Cancel()
-		ts.Glide.To(ts.X, target, now)
+		ts.Glide.ToWithin(ts.X, target, now, components.MotionNormal)
 	}
 }

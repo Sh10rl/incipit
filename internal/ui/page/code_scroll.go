@@ -114,6 +114,6 @@ func (el *Element) revealAcross(pc place, now time.Time) {
 	target = max(0, min(target, u.across))
 	if target != sc.X || sc.Glide.Moving() {
 		sc.Wheel.Cancel()
-		sc.Glide.To(sc.X, target, now)
+		sc.Glide.ToWithin(sc.X, target, now, components.MotionNormal)
 	}
 }

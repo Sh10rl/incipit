@@ -1,6 +1,7 @@
 package motion
 
 import (
+	"cmp"
 	"math"
 	"time"
 )
@@ -35,6 +36,8 @@ const (
 type Glide struct {
 	moving          bool
 	to, lead, carry float32
+	rate            float32
+	deadline        time.Duration
 	started         time.Time
 }
 
@@ -42,11 +45,14 @@ func (g *Glide) at(now time.Time) (float32, float32, bool) {
 	// Asked before it started, as a frame's time can be, it stands where
 	// it starts: its path is not drawn back past its start.
 	elapsed := max(now.Sub(g.started), 0)
+	if elapsed >= g.deadline {
+		return g.to, 0, false
+	}
 	t := float32(elapsed.Seconds())
-	decay := float32(math.Exp(float64(-glideRate * t)))
+	decay := float32(math.Exp(float64(-g.rate * t)))
 	offset := (g.lead + g.carry*t) * decay
-	velocity := (g.carry - glideRate*(g.lead+g.carry*t)) * decay
-	if elapsed >= glideDeadline || abs(offset) < glideSettle && abs(velocity) < glideStill && elapsed > 0 {
+	velocity := (g.carry - g.rate*(g.lead+g.carry*t)) * decay
+	if abs(offset) < glideSettle && abs(velocity) < glideStill && elapsed > 0 {
 		return g.to, 0, false
 	}
 	return g.to + offset, velocity, true
@@ -55,18 +61,24 @@ func (g *Glide) at(now time.Time) (float32, float32, bool) {
 // To glides from current to target. A glide in flight hands over from
 // where it is now and at the speed it is going.
 func (g *Glide) To(current, target float32, now time.Time) {
-	if g.moving && g.to == target {
+	g.ToWithin(current, target, now, glideDeadline)
+}
+
+// ToWithin uses the same curve with a shorter or longer deadline.
+func (g *Glide) ToWithin(current, target float32, now time.Time, duration time.Duration) {
+	if g.moving && g.to == target && g.deadline == duration {
 		return
 	}
+	rate := glideRate * (float32(glideDeadline) / float32(duration))
 	lead, carry := current-target, float32(0)
 	if g.moving {
 		position, velocity, moving := g.at(now)
 		lead = position - target
 		if moving {
-			carry = velocity + glideRate*lead
+			carry = velocity + rate*lead
 		}
 	}
-	*g = Glide{moving: true, to: target, lead: lead, carry: carry, started: now}
+	*g = Glide{moving: true, to: target, lead: lead, carry: carry, started: now, rate: rate, deadline: duration}
 }
 
 // Settle redirects the glide when its destination stops applying, as when
@@ -78,11 +90,11 @@ func (g *Glide) Settle(current, low, high float32, now time.Time) {
 	if g.moving {
 		position, velocity, _ = g.at(now)
 	}
-	target := max(low, min(position+velocity/glideRate, high))
+	target := max(low, min(position+velocity/cmp.Or(g.rate, glideRate), high))
 	if !g.moving && target == current {
 		return
 	}
-	g.To(position, target, now)
+	g.ToWithin(position, target, now, cmp.Or(g.deadline, glideDeadline))
 }
 
 // Step is the glide's position now, and whether it still moves; with
