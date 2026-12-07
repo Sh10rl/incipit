@@ -260,35 +260,30 @@ func (pl *pageLayout) vertical(c doc.Caret, goalX float32, up bool) (doc.Caret, 
 	if up {
 		step = -1
 	}
-	next := i + step
-	for next >= 0 && next < len(pl.units) && pl.units[next].kind != nil && len(pl.objectRows(pl.units[next])) == 0 {
-		// An object with no place of its own to stand, as a divider
-		// between texts, is passed over.
-		next += step
-	}
-	if next < 0 || next >= len(pl.units) {
-		return c, false
-	}
-	n := pl.units[next]
-	if n.kind != nil {
+	for next := i + step; next >= 0 && next < len(pl.units); next += step {
+		n := pl.units[next]
+		if n.kind == nil {
+			y := n.y + 2
+			if up {
+				y = n.y + n.h - 2
+			}
+			h, ok := pl.hit(goalX, y)
+			return h.Stop, ok
+		}
 		rows := pl.objectRows(n)
 		k := 0
 		if up {
 			k = len(rows) - 1
 		}
-		t := rows[k].at(pl, n, goalX, up)
-		if t == c && len(rows) > 1 {
-			// Objects side by side share the gap between them.
-			t = rows[k-step].at(pl, n, goalX, up)
+		for k >= 0 && k < len(rows) {
+			t := rows[k].at(pl, n, goalX, up)
+			if t != c {
+				return t, true
+			}
+			k += step
 		}
-		return t, true
 	}
-	y := n.y + 2
-	if up {
-		y = n.y + n.h - 2
-	}
-	h, ok := pl.hit(goalX, y)
-	return h.Stop, ok
+	return c, false
 }
 
 // row is one row an object's vertical motion passes: a gap, or a band of
