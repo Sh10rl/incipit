@@ -177,7 +177,7 @@ func (el *Element) stepGuides(pl *pageLayout, show bool) {
 // text as the caret stands there; a figure's closed caption where its line
 // opens, which the caret entering opens; else as the place is.
 func (el *Element) guideSpot(pl *pageLayout, at doc.Caret) (ui.Rect, spotKind, ui.Align, bool) {
-	cm, ok := pl.spotMetrics(at)
+	cm, ok := pl.caretMetrics(at)
 	if !ok {
 		return ui.Rect{}, 0, ui.Start, false
 	}

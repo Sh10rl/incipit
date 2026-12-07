@@ -118,6 +118,14 @@ func (g *Glide) Shift(d float32) { g.to += d }
 // Moving reports a glide in flight.
 func (g *Glide) Moving() bool { return g.moving }
 
+// Destination is the offset the viewport will settle at.
+func (g *Glide) Destination(current float32) float32 {
+	if g.moving {
+		return g.to
+	}
+	return current
+}
+
 // Cancel stops the glide where it is.
 func (g *Glide) Cancel() { g.moving = false }
 

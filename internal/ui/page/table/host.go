@@ -143,12 +143,27 @@ type ControlMetrics struct {
 	Radius float32
 }
 
-// Scroll tracks a wide table's horizontal scroll and elastic overscroll.
+// Scroll tracks a table's or code block's horizontal scroll and elastic overscroll.
 type Scroll struct {
 	X     float32
 	Over  motion.Elastic
 	Glide motion.Glide
 	Wheel motion.Wheel
+}
+
+// Reveal brings a band of content into view. A new destination supersedes
+// the previous caret movement, even when the band is already visible.
+func (s *Scroll) Reveal(view, from, width, limit float32, now time.Time) {
+	target, _ := motion.Reveal(s.X, view, from, width, false, false)
+	target = max(0, min(target, limit))
+	if target == s.Glide.Destination(s.X) {
+		return
+	}
+	s.Glide.Cancel()
+	if target != s.X {
+		s.Wheel.Cancel()
+		s.Glide.ToWithin(s.X, target, now, components.MotionNormal)
+	}
 }
 
 // CanPan reports whether a scroll state bounded by [0, limit] can pan further in dir.

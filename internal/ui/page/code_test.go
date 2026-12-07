@@ -340,6 +340,53 @@ func scrolledCodePage(t *testing.T, fence, text string) (*Element, *ui.Tester, f
 	return el, tt, code
 }
 
+func TestCaretDoesNotOvershootHorizontalReveals(t *testing.T) {
+	line := strings.Repeat("abcdefghij", 15)
+	el, tt, code := scrolledCodePage(t, "```", line+line+"\nshort line\n"+line)
+	u := code()
+	left := u.x + u.view.X
+	end, _ := el.Editor.layout.caretBox(el.Editor.Selection().Head, el.Editor.metrics)
+	right := end.X // The shorter overflowing line ends inside the viewport.
+	if right <= left || right >= left+u.view.W-2 {
+		t.Fatalf("line end %v not inside view %v", right, u.view)
+	}
+	const frame = time.Second / 60
+	move := func(key ui.Key, want float32, frames int) float32 {
+		t.Helper()
+		tt.Key(0, key)
+		prev := el.caret.Value().X
+		for range frames {
+			tt.Advance(frame)
+			x := el.caret.Value().X
+			if x < min(prev, want)-0.01 || x > max(prev, want)+0.01 {
+				t.Fatalf("%v: caret moved from %.2f to %.2f on its way to %.2f", key, prev, x, want)
+			}
+			prev = x
+		}
+		return prev
+	}
+	if got := move(ui.KeyHome, left, 20); got != left {
+		t.Fatalf("Home landed at %v, want %v", got, left)
+	}
+	if mid := move(ui.KeyEnd, right, 2); mid <= left || mid >= right {
+		t.Fatalf("End did not glide between %v and %v: %v", left, right, mid)
+	}
+	shoot(t, tt, "caret-reveal-moving")
+	move(ui.KeyHome, left, 1) // Reverse twice while the reveal is moving.
+	if got := move(ui.KeyEnd, right, 20); abs32(got-right) > 0.01 {
+		t.Fatalf("End landed at %v, want %v", got, right)
+	}
+	shoot(t, tt, "caret-reveal-end")
+
+	move(ui.KeyHome, left, 20)
+	tt.Key(0, ui.KeyEnd)
+	tt.Key(0, ui.KeyUp) // The short line is already visible before End's reveal starts.
+	tt.Advance(components.MotionNormal + frame)
+	if x := el.codeScroll(code(), false).X; x != 0 {
+		t.Fatalf("an interrupted End scrolled the short line out of view: offset %v", x)
+	}
+}
+
 func TestDragSelectionPastCodeBlockEdgeScrollsAcross(t *testing.T) {
 	longLine := `RUN --mount=type=cache,target=/cache <<EOF echo "hello $USER" && cat /etc/os-release && echo "trailing-long-segment-to-scroll-far-right-1234567890"`
 	el, tt, code := scrolledCodePage(t, "```", longLine)

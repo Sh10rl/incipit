@@ -270,31 +270,31 @@ func (cm caretMetric) scale(body float32) float32 {
 
 // spot is where a place stands, in page coordinates, and what it is.
 func (pl *pageLayout) spot(c doc.Caret) (ui.Rect, spotKind, bool) {
-	cm, ok := pl.spotMetrics(c)
+	cm, ok := pl.caretMetrics(c)
 	return cm.rect, cm.kind, ok
 }
 
 // caretMetrics is where c stands in page coordinates along with its line's
 // baseline and resolved base font size when it sits in shown text.
 func (pl *pageLayout) caretMetrics(c doc.Caret) (caretMetric, bool) {
-	return pl.spotMetrics(c)
-}
-
-func (pl *pageLayout) spotMetrics(c doc.Caret) (caretMetric, bool) {
 	pc, ok := pl.lookup(c)
 	if !ok {
 		return caretMetric{}, false
 	}
+	return pc.caretMetrics(0), true
+}
+
+func (pc place) caretMetrics(shiftX float32) caretMetric {
 	if pc.surface == nil {
 		u := pc.unit
 		if pc.stop == u.gaps[0] {
-			return caretMetric{rect: ui.Rect{X: u.x + u.box.X, Y: u.y - gapBarRoom - 1, W: u.box.W, H: 2}, kind: spotGapBefore}, true
+			return caretMetric{rect: ui.Rect{X: u.x + u.box.X, Y: u.y - gapBarRoom - 1, W: u.box.W, H: 2}, kind: spotGapBefore}
 		}
-		return caretMetric{rect: ui.Rect{X: u.x + u.box.X, Y: u.bottom() + gapBarRoom - 1, W: u.box.W, H: 2}, kind: spotGapAfter}, true
+		return caretMetric{rect: ui.Rect{X: u.x + u.box.X, Y: u.bottom() + gapBarRoom - 1, W: u.box.W, H: 2}, kind: spotGapAfter}
 	}
 	if !pc.surface.shown {
 		// A surface not shown stands in for its object (paints.go).
-		return caretMetric{rect: standIn(pc.unit, pc.surface), kind: spotObject}, true
+		return caretMetric{rect: standIn(pc.unit, pc.surface), kind: spotObject}
 	}
 	at := pc.stop.u
 	if pc.surface.hasMarked && at == pc.surface.marked.Start {
@@ -303,7 +303,7 @@ func (pl *pageLayout) spotMetrics(c doc.Caret) (caretMetric, bool) {
 	cr := pc.surface.caretRect(at)
 	r := glyphBox(pc.surface, cr)
 	x, y := pc.unit.origin(pc.surface)
-	r.X += x
+	r.X += x + shiftX
 	r.Y += y
 	if v := pc.unit.view; v.W > 0 {
 		// Past what its unit shows, a place stands at the edge it lies
@@ -315,7 +315,7 @@ func (pl *pageLayout) spotMetrics(c doc.Caret) (caretMetric, bool) {
 		cm.baseline = y + l.Baseline
 		cm.hasBaseline = true
 	}
-	return cm, true
+	return cm
 }
 
 // caretBox is where a caret stands, in page coordinates.

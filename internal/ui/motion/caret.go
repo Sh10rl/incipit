@@ -60,6 +60,19 @@ func (r *Rect) Step(target ui.Rect, now time.Time, frequency float32, animate bo
 	return ui.Rect{X: out[0], Y: out[1], W: max(0, out[2]), H: max(0, out[3])}
 }
 
+// StepCaret keeps position changes smooth without carrying the caret away
+// from or past a new insertion point when the writer changes direction.
+func (r *Rect) StepCaret(target ui.Rect, now time.Time, frequency float32, animate bool) {
+	r.Step(target, now, frequency, animate)
+	for i := range 2 {
+		s := &r.axes[i]
+		// A critically damped spring reaches its target monotonically for
+		// velocities between zero and frequency times the remaining distance.
+		limit := frequency * (s.target - s.value)
+		s.velocity = max(min(0, limit), min(max(0, limit), s.velocity))
+	}
+}
+
 // Value is where the rectangle is drawn.
 func (r *Rect) Value() ui.Rect {
 	return ui.Rect{X: r.axes[0].Value(), Y: r.axes[1].Value(), W: max(0, r.axes[2].Value()), H: max(0, r.axes[3].Value())}

@@ -4,7 +4,6 @@ import (
 	"time"
 
 	"github.com/caelyreth/incipit/internal/ui/components"
-	"github.com/caelyreth/incipit/internal/ui/motion"
 	"github.com/caelyreth/incipit/internal/ui/page/table"
 	"github.com/egoist/mygo/ui"
 )
@@ -107,13 +106,26 @@ func (el *Element) revealAcross(pc place, now time.Time) {
 	sc := el.codeScroll(u, true)
 	room := el.Editor.metrics.Body * 2
 	at := s.caretRect(pc.stop.u).X
-	target, changed := motion.Reveal(sc.X, u.view.W, at-room, 2*room, false, false)
-	if !changed {
-		return
+	sc.Reveal(u.view.W, at-room, 2*room, u.across, now)
+}
+
+// caretRevealShift projects the glyph into the viewport where the reveal
+// will finish. Chasing its clipped position would send the caret to the
+// edge first, then back to the glyph as the scroll slows down.
+func (el *Element) caretRevealShift(pc place) float32 {
+	u := pc.unit
+	if pc.surface == nil || u.view.W == 0 {
+		return 0
 	}
-	target = max(0, min(target, u.across))
-	if target != sc.X || sc.Glide.Moving() {
-		sc.Wheel.Cancel()
-		sc.Glide.ToWithin(sc.X, target, now, components.MotionNormal)
+	var sc *table.Scroll
+	if u.table != nil {
+		sc = el.tableHost().Scroll(u.pres.Unit, false)
+	} else if pc.surface.inset > 0 {
+		sc = el.codeScroll(u, false)
 	}
+	if sc == nil {
+		return 0
+	}
+	offset := sc.X - sc.Over.Offset()
+	return offset - sc.Glide.Destination(offset)
 }

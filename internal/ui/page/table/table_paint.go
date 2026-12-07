@@ -5,7 +5,6 @@ import (
 
 	"github.com/caelyreth/incipit/internal/editor/doc"
 	"github.com/caelyreth/incipit/internal/ui/components"
-	"github.com/caelyreth/incipit/internal/ui/motion"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -237,16 +236,5 @@ func (t *Layout) columnBand(h Host, col int) (float32, float32) {
 }
 
 func (t *Layout) revealBand(h Host, u *Unit, from, w float32, now time.Time) {
-	ts := h.Scroll(u.Pres.Unit, true)
-	target, changed := motion.Reveal(ts.X, u.Box.W, from, w, false, false)
-	if !changed {
-		return
-	}
-	target = max(0, min(target, t.overflow))
-	if target != ts.X || ts.Glide.Moving() {
-		// A reveal takes the table across from the wheel's notches still on
-		// their way.
-		ts.Wheel.Cancel()
-		ts.Glide.ToWithin(ts.X, target, now, components.MotionNormal)
-	}
+	h.Scroll(u.Pres.Unit, true).Reveal(u.Box.W, from, w, t.overflow, now)
 }

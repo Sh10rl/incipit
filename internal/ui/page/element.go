@@ -471,7 +471,7 @@ const manualHold = 650 * time.Millisecond
 // offset is where the page is drawn from: its scroll, less its pull past
 // an edge.
 func (el *Element) stepCaret(pl *pageLayout, now time.Time, animate bool) bool {
-	cm, ok := pl.caretMetrics(el.shownSelection().Head)
+	pc, ok := pl.lookup(el.shownSelection().Head)
 	if !ok {
 		el.caret.Hide()
 		return false
@@ -481,12 +481,13 @@ func (el *Element) stepCaret(pl *pageLayout, now time.Time, animate bool) bool {
 		// as on a page just opened before any input.
 		el.Editor.active = now
 	}
-	if pc, ok := pl.lookup(el.shownSelection().Head); ok && pc.unit.kind != nil && pc.surface != nil {
+	cm := pc.caretMetrics(el.caretRevealShift(pc))
+	if pc.unit.kind != nil && pc.surface != nil {
 		if x, ok := pc.unit.kind.caretX(el, pc.unit, pc.surface); ok {
 			cm.rect.X = x
 		}
 	}
-	el.caret.Step(el.caretShape(cm), now, caretFollow, animate)
+	el.caret.StepCaret(el.caretShape(cm), now, caretFollow, animate)
 	return el.caret.Moving()
 }
 
