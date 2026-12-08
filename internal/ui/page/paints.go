@@ -132,6 +132,13 @@ func boxed(u *unitLayout, s *surfaceLayout, rg ui.TextInputRange) (decoRow, bool
 	if !ok {
 		return decoRow{}, false
 	}
+	// Grid dividers occupy the leading point of each cell. The frame
+	// also occupies the last point at the right and bottom of the view.
+	const stroke = 1
+	right := min(r.X+r.W, u.box.X+u.box.W-stroke)
+	bottom := min(r.Y+r.H, u.box.Y+u.box.H-stroke)
+	r.X, r.Y = max(r.X, u.box.X)+stroke, max(r.Y, u.box.Y)+stroke
+	r.W, r.H = right-r.X, bottom-r.Y
 	r = outset(r, -decoPad, -decoPad/2)
 	r.X += u.x
 	r.Y += u.y

@@ -199,7 +199,7 @@ func TestAWideTableScrollsAcross(t *testing.T) {
 
 // A cell range fills its cells, an empty one as much as one with text.
 func TestACellRangeFillsItsCells(t *testing.T) {
-	el, table := tablePage(t, 2, 2, "a", "b", "c", "")
+	el, table := tablePage(t, 3, 2, "a", "b", "c", "")
 	u := table()
 	el.Editor.Do(vocab.Move{Unit: vocab.ByGrapheme, Dir: vocab.Backward, Extend: true}, time.Unix(6000, 0))
 	pl := el.relayout()
@@ -207,28 +207,21 @@ func TestACellRangeFillsItsCells(t *testing.T) {
 		t.Fatalf("selection %+v, want a cell range", s)
 	}
 	u = table()
-	var boxes []ui.Rect
-	for _, pt := range el.Editor.deco.Paints {
-		if pt.Group != vocab.GroupSelection {
-			continue
-		}
-		for _, c := range pt.Covers {
-			for _, pc := range pl.pieces(u, c) {
-				for _, r := range pc.rows {
-					boxes = append(boxes, r.box)
-				}
-			}
-		}
-	}
+	boxes := selectionRows(pl, el.Editor.deco.Paints)
 	if len(boxes) != 2 {
 		t.Fatalf("a range over two cells paints %v", boxes)
 	}
 	for i, cc := range []doc.CellCoord{{Row: 1, Column: 0}, {Row: 1, Column: 1}} {
-		want := outset(u.table.CellRect(cc), -decoPad, -decoPad/2)
-		want.X += u.x
-		want.Y += u.y
-		if boxes[i] != want {
-			t.Fatalf("cell %v painted %v, want its box %v", cc, boxes[i], want)
+		interior := u.table.CellRect(cc)
+		interior.X += u.x + 1
+		interior.Y += u.y + 1
+		interior.W--
+		interior.H--
+		if cc.Column == 1 {
+			interior.W-- // Right edge of the outer frame.
+		}
+		if want := outset(interior, -decoPad, -decoPad/2); boxes[i] != want {
+			t.Fatalf("cell %v: fill %v, want %v inside gridlines %v", cc, boxes[i], want, interior)
 		}
 	}
 }
