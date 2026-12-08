@@ -204,7 +204,7 @@ func TestInlineNodeIsOneWordUnit(t *testing.T) {
 		{2, vocab.Backward, 1},
 		{1, vocab.Backward, 0},
 	} {
-		got, ok := wordTarget(in, flat, test.from, test.dir)
+		got, ok := targetIn(in, flat, test.from, vocab.ByWord, test.dir)
 		if !ok || got != test.want {
 			t.Errorf("word from %d in %v = %d, %v; want %d", test.from, test.dir, got, ok, test.want)
 		}

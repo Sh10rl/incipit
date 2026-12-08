@@ -2,6 +2,7 @@ package vocab
 
 import (
 	"iter"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -65,27 +66,58 @@ type TextUnit struct {
 // click, the selection's ladder) reads these, so they agree on what a
 // word is.
 func Words(in *doc.Inline) []TextUnit {
-	flat := in.Flat()
-	var out []TextUnit
-	for s := range WordSegments(maskNodes(flat)) {
-		from, to := s.Start, s.Start+len(s.Text)
-		// A masked node reads as a space: split it out as its own word.
-		at := from
-		for i := from; i < to; i++ {
-			if flat[i] != doc.NodeByte {
-				continue
+	return slices.Collect(textWords(in.Flat()))
+}
+
+func textWords(flat string) iter.Seq[TextUnit] {
+	return func(yield func(TextUnit) bool) {
+		for s := range WordSegments(maskNodes(flat)) {
+			from, to := s.Start, s.Start+len(s.Text)
+			// A masked node reads as a space: split it out as its own word.
+			at := from
+			for i := from; i < to; i++ {
+				if flat[i] != doc.NodeByte {
+					continue
+				}
+				if at < i && !yield(TextUnit{From: at, To: i}) {
+					return
+				}
+				if !yield(TextUnit{From: i, To: i + 1, Word: true}) {
+					return
+				}
+				at = i + 1
 			}
-			if at < i {
-				out = append(out, TextUnit{From: at, To: i})
+			if at < to && !yield(TextUnit{From: at, To: to, Word: s.WordLike && at == from}) {
+				return
 			}
-			out = append(out, TextUnit{From: i, To: i + 1, Word: true})
-			at = i + 1
-		}
-		if at < to {
-			out = append(out, TextUnit{From: at, To: to, Word: s.WordLike && at == from})
 		}
 	}
-	return out
+}
+
+// WordStep returns the next word end or previous word start, in bytes.
+// With no word in that direction it steps one grapheme.
+func WordStep(text string, off int, dir Direction) (int, bool) {
+	if dir > 0 && off >= len(text) || dir <= 0 && off <= 0 {
+		return off, false
+	}
+	target := off
+	for w := range textWords(text) {
+		if dir <= 0 && w.From >= off {
+			break
+		}
+		if !w.Word {
+			continue
+		}
+		if dir <= 0 {
+			target = w.From
+		} else if w.To > off {
+			return w.To, true
+		}
+	}
+	if target != off {
+		return target, true
+	}
+	return GraphemeStep(text, off, dir)
 }
 
 // Sentences are an inline slot's sentences, in order; an inline node

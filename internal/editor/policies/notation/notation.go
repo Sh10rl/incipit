@@ -117,8 +117,8 @@ var Policy = policy.Define(ID, func(p *policy.P) {
 	// backticks or its info string, as a word is in text.
 	fence := k.markers.Key(profile.Code)
 	policy.On(p, "write-info", policy.Typed(), fence.Inside(), writeInfo).Caret().Range()
-	policy.On(p, "delete-info", back, fence.Inside(), deleteInfo(vocab.Backward)).Caret().Range()
-	policy.On(p, "delete-info-ahead", fwd, fence.Inside(), deleteInfo(vocab.Forward)).Caret().Range()
+	policy.On(p, "delete-info", policy.Deleting(vocab.ByGrapheme, 0), fence.Inside(), deleteInfo).Caret().Range()
+	policy.On(p, "delete-word-in-info", policy.Deleting(vocab.ByWord, 0), fence.Inside(), deleteInfo).Caret().Range()
 	policy.On(p, "select-in-fence", policy.Clicking(vocab.DoubleClick), policy.Slot.Inside(), selectInFence(k)).
 		Any().When(policy.Lands(fence))
 	policy.On(p, "leave-info", policy.Intent[vocab.Break](), fence.Inside(), leaveInfo[vocab.Break])
@@ -588,31 +588,42 @@ func writeInfo(c *policy.Ctx, in vocab.Type, at policy.At[markerGhost]) policy.R
 	return setInfo(c, at.Node, info[:graphemeOffset(info, lo)]+in.Text+info[graphemeOffset(info, hi):], keep)
 }
 
-// deleteInfo deletes what is selected in the info string, or its
-// grapheme behind or ahead of the caret. Behind the info string are the
-// fence's backticks, and ahead of its end the fence's line break: deleting
-// into those is the marker's.
-func deleteInfo(dir vocab.Direction) func(c *policy.Ctx, in vocab.Delete, at policy.At[markerGhost]) policy.Result {
-	return func(c *policy.Ctx, in vocab.Delete, at policy.At[markerGhost]) policy.Result {
-		from, to := infoStops(at.Fact)
-		lo, hi, keep, ok := infoSelection(c, at)
-		switch s := c.Head().Stop; {
-		case !ok:
-			return policy.Pass
-		case lo < hi:
-		case dir == vocab.Backward && s == from:
-			return policy.Pass
-		case dir == vocab.Forward && s >= to:
+// deleteInfo edits a selection or a unit of the label. Only a plain
+// Backspace at its start can reach back into the opening fence.
+func deleteInfo(c *policy.Ctx, in vocab.Delete, at policy.At[markerGhost]) policy.Result {
+	lo, hi, keep, ok := infoSelection(c, at)
+	if !ok {
+		if in.Unit == vocab.ByWord && c.Selection().Anchor.Pos == c.Head().Pos {
 			return policy.Swallow
-		case dir == vocab.Backward:
-			lo--
-		default:
-			hi++
-			keep++
 		}
-		info := at.Data.Marker.Info
-		return setInfo(c, at.Node, info[:graphemeOffset(info, lo)]+info[graphemeOffset(info, hi):], keep)
+		return policy.Pass
 	}
+	info := at.Data.Marker.Info
+	from := graphemeOffset(info, lo)
+	to := from + graphemeOffset(info[from:], hi-lo)
+	if lo == hi {
+		step := vocab.GraphemeStep
+		if in.Unit == vocab.ByWord {
+			step = vocab.WordStep
+		}
+		dir := in.Toward()
+		next, ok := step(info, from, dir)
+		if !ok {
+			if dir == vocab.Backward && in.Unit == vocab.ByGrapheme {
+				return policy.Pass
+			}
+			return policy.Swallow
+		}
+		if dir == vocab.Backward {
+			from = next
+		} else {
+			to = next
+			// Fence stops count back from the body, so deleting ahead
+			// shifts the caret by the number of removed graphemes.
+			keep += vocab.GraphemeCount(info[from:to])
+		}
+	}
+	return setInfo(c, at.Node, info[:from]+info[to:], keep)
 }
 
 // selectInFence selects the run of a code block's opening fence a double

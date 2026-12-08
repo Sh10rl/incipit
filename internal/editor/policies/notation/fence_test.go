@@ -69,6 +69,44 @@ func TestACodeBlockSpellsItsFencesAndWritesItsInfoInTheOpeningOne(t *testing.T) 
 	}
 }
 
+func TestWordDeletionWithinFenceInfo(t *testing.T) {
+	for _, tc := range []struct {
+		name, left, selected, right string
+		dir                         vocab.Direction
+		wantLeft, wantRight         string
+	}{
+		{"inside a word", "bash-ec", "", "ho", vocab.Backward, "bash-", "ho"},
+		{"forward over a space and an accent", "go", "", " cafe\u0301 notes", vocab.Forward, "go", " notes"},
+		{"partial selection", "type", "scr", "ipt", vocab.Backward, "type", "ipt"},
+		{"start of label", "", "", "bash", vocab.Backward, "", "bash"},
+		{"end of label", "bash", "", "", vocab.Forward, "bash", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := open(t)
+			p.typeText("```")
+			p.do(vocab.Break{})
+			body := p.head().Pos
+			// The label ends one stop before the code starts.
+			before := func(suffix string) doc.Caret {
+				return doc.Caret{Pos: body, Stop: -1 - vocab.GraphemeCount(suffix)}
+			}
+			p.do(vocab.Place{Stop: before("")})
+			p.do(vocab.Type{Text: tc.left + tc.selected + tc.right})
+			p.do(vocab.Place{Stop: before(tc.selected + tc.right)})
+			if tc.selected != "" {
+				p.do(vocab.Place{Stop: before(tc.right), Extend: true})
+			}
+			p.do(vocab.Delete{Unit: vocab.ByWord, Dir: tc.dir})
+			if label, want := profile.CodeInfo(p.block()), tc.wantLeft+tc.wantRight; label != want {
+				t.Fatalf("label = %q, want %q", label, want)
+			}
+			if got, want := p.head(), before(tc.wantRight); got != want {
+				t.Fatalf("caret stop = %d, want %d", got.Stop, want.Stop)
+			}
+		})
+	}
+}
+
 func TestTextTypedInTheClosingFenceEndsTheCode(t *testing.T) {
 	p := open(t)
 	p.typeText("```")

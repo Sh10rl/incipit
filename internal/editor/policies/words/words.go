@@ -168,45 +168,13 @@ func targetAt(c *policy.Ctx, head doc.Caret, unit vocab.Unit, dir vocab.Directio
 func targetIn(in *doc.Inline, flat string, off int, unit vocab.Unit, dir vocab.Direction) (int, bool) {
 	switch unit {
 	case vocab.ByWord:
-		return wordTarget(in, flat, off, dir)
+		return vocab.WordStep(flat, off, dir)
 	case vocab.BySentence:
 		return sentenceTarget(in, flat, off, dir)
 	case vocab.ByParagraph:
 		return paragraphTarget(flat, off, dir)
 	}
 	return 0, false
-}
-
-// wordTarget passes spaces and punctuation to the next word-like segment.
-// From inside a word it lands at that word's end; backward it lands at the
-// current or previous word's start. Inline nodes are units of their own.
-func wordTarget(in *doc.Inline, flat string, off int, dir vocab.Direction) (int, bool) {
-	units := wordUnits(in)
-	if dir > 0 {
-		for _, u := range units {
-			if u.to > off {
-				return u.to, true
-			}
-		}
-		return vocab.GraphemeStep(flat, off, dir)
-	}
-	for i := len(units) - 1; i >= 0; i-- {
-		if units[i].from < off {
-			return units[i].from, true
-		}
-	}
-	return vocab.GraphemeStep(flat, off, dir)
-}
-
-// wordUnits are the slot's words, an inline node among them.
-func wordUnits(in *doc.Inline) []span {
-	var units []span
-	for _, w := range vocab.Words(in) {
-		if w.Word {
-			units = append(units, span{w.From, w.To})
-		}
-	}
-	return units
 }
 
 // sentenceTarget lands at a sentence's end going forward, and at the

@@ -194,6 +194,29 @@ func TestCodeFenceBackspaceEditsLabelAndBodyNormally(t *testing.T) {
 	p.want("page(code(te))")
 }
 
+func TestWordBackspaceInCodeFenceKeepsTheBlock(t *testing.T) {
+	const body = "# Monday\nbring tea"
+	p := open(t)
+	p.typeText("```bash")
+	p.do(vocab.Break{})
+	p.do(vocab.Paste{Text: body})
+	code := func() *doc.Node { return p.e.Snapshot().Root().Slot(0).Child(0) }
+	endOfLabel := doc.Caret{Pos: doc.At(doc.SlotRef{Node: code().ID()}, 0), Stop: -1}
+	p.do(vocab.Place{Stop: endOfLabel})
+	deleteWord := vocab.Delete{Unit: vocab.ByWord, Dir: vocab.Backward}
+	p.do(deleteWord)
+	p.want("page(code(" + body + "))")
+	if info := profile.CodeInfo(code()); info != "" {
+		t.Fatalf("word Backspace left language %q, want an empty label", info)
+	}
+	p.do(deleteWord) // The empty label has no preceding word.
+	p.typeText("go")
+	p.want("page(code(" + body + "))")
+	if info := profile.CodeInfo(code()); info != "go" {
+		t.Fatalf("typing after clearing the label set language %q, want go", info)
+	}
+}
+
 func TestBackspaceOnAnEmptyCodeFence(t *testing.T) {
 	p := open(t)
 	p.typeText("```")
