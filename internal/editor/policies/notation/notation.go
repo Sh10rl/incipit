@@ -68,8 +68,10 @@ var Policy = policy.Define(ID, func(p *policy.P) {
 		// drawn.
 		spans: policy.KeyedFacts(p, "span", func(s markSpan) doc.MarkKind { return s.Mark.Kind },
 			policy.Provides(boundSpan, vocab.RolePair, vocab.RoleLeavable, vocab.RoleCloser, vocab.RoleStructure)),
-		markers: policy.KeyedFacts(p, "marker", func(g markerGhost) doc.Kind { return g.Marker.Kind }, policy.Projects()),
-		fences:  policy.Facts[closingFence](p, "fence", policy.Projects()),
+		markers: policy.KeyedFacts(p, "marker", func(g markerGhost) doc.Kind { return g.Marker.Kind }, policy.Projects(),
+			policy.Provides(boundFences[markerGhost], vocab.RoleBackspaceTarget)),
+		fences: policy.Facts[closingFence](p, "fence", policy.Projects(),
+			policy.Provides(boundFences[closingFence], vocab.RoleBackspaceTarget)),
 	}
 	p.Paint(vocab.GroupPairMatch, k.spans.Inside())
 	// A code block's text is literal: notation spells only its fences,
@@ -504,6 +506,39 @@ type markerGhost struct {
 
 // closingFence is a code block's closing fence, after its text.
 type closingFence struct{}
+
+// A code block has two fence lines. Removing them leaves the code as text.
+type codeFences struct{ open, close vocab.Edge }
+
+func boundFences[T any](at policy.At[T]) vocab.BackspaceTarget {
+	if at.Node.Kind() != profile.Code {
+		return nil
+	}
+	start := doc.At(at.Slot, 0)
+	end := doc.At(at.Slot, at.Node.Slot(at.Slot.Slot).Len())
+	ticks := len(profile.FenceSpelling)
+	info := vocab.GraphemeCount(profile.CodeInfo(at.Node))
+	return codeFences{
+		open:  vocab.Edge{From: doc.Caret{Pos: start, Stop: -1 - info - ticks}, To: doc.Caret{Pos: start, Stop: -1}},
+		close: vocab.Edge{From: doc.Caret{Pos: end, Stop: 1}, To: doc.Caret{Pos: end, Stop: 1 + ticks}},
+	}
+}
+
+func (f codeFences) BackspaceAt(at doc.Caret) vocab.Structure {
+	// Backspace at the very start of the body also removes the opening
+	// fence. In the info string it edits the label one grapheme at a time.
+	if at.Pos == f.open.From.Pos && (at.Stop == 0 ||
+		at.Stop > f.open.From.Stop && at.Stop <= f.open.From.Stop+len(profile.FenceSpelling)) {
+		return f
+	}
+	if at.Pos == f.close.From.Pos && at.Stop > f.close.From.Stop && at.Stop <= f.close.To.Stop {
+		return f
+	}
+	return nil
+}
+
+func (f codeFences) Extent() []vocab.Edge { return []vocab.Edge{f.open, f.close} }
+func (f codeFences) Remove() vocab.Edit   { return vocab.Unmark(f.open.From.Node) }
 
 // infoStops are where a code block's info string stands in its opening
 // fence: the stop after the fence's backticks and the stop before its

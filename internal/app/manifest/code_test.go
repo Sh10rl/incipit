@@ -116,6 +116,96 @@ func TestBackspaceAfterCodeHoldsItFirst(t *testing.T) {
 	p.want("page(paragraph(y))")
 }
 
+func TestBackspaceOnCodeFencesRequiresConfirmation(t *testing.T) {
+	const body = "tea\nbread"
+	for _, side := range []string{"opening", "closing"} {
+		t.Run(side, func(t *testing.T) {
+			p := openCode(t, body)
+			block := p.e.Snapshot().Root().Slot(0).Child(0)
+			slot := doc.SlotRef{Node: block.ID()}
+			at := doc.CaretAt(doc.At(slot, 0))
+			stops, _ := p.e.Stops(1)
+			first, _ := stops.Around(at.Pos)
+			if side == "closing" {
+				at.Pos = doc.At(slot, len(body))
+				_, last := stops.Around(at.Pos)
+				first = last - len(profile.FenceSpelling)
+			}
+			for tick := 1; tick <= len(profile.FenceSpelling); tick++ {
+				at.Stop = first + tick
+				p.do(vocab.Place{Stop: at})
+				p.do(backspace)
+				p.want("page(code(" + body + "))")
+				if p.head() != at || p.armed() != 2 {
+					t.Fatalf("after tick %d: caret %+v, armed signs %d; want %+v and both fences", tick, p.head(), p.armed(), at)
+				}
+				p.do(backspace)
+				p.want("page(paragraph(" + body + "))")
+				if p.armed() != 0 {
+					t.Fatal("fence confirmation still visible after removal")
+				}
+				p.do(vocab.Undo{})
+				p.want("page(code(" + body + "))")
+				if got := profile.CodeInfo(p.e.Snapshot().Root().Slot(0).Child(0)); got != "go" {
+					t.Fatalf("undo restored language %q, want go", got)
+				}
+			}
+		})
+	}
+}
+
+func TestCodeFenceBackspaceCanBeCancelled(t *testing.T) {
+	p := openCode(t, "bread")
+	slot := doc.SlotRef{Node: p.e.Snapshot().Root().Slot(0).Child(0).ID()}
+	start, end := doc.At(slot, 0), doc.At(slot, len("bread"))
+	p.do(vocab.Place{Stop: doc.CaretAt(start)})
+	p.do(backspace) // At the body start this would unfence the block.
+	if p.armed() != 2 {
+		t.Fatal("Backspace at body start did not mark the fences")
+	}
+	p.do(vocab.Place{Stop: doc.Caret{Pos: end, Stop: 2}})
+	if p.armed() != 0 {
+		t.Fatal("moving to the other fence kept the confirmation")
+	}
+	p.do(backspace)
+	p.want("page(code(bread))")
+	p.do(vocab.Type{Text: "s"})
+	p.want("page(code(breads))")
+	if p.armed() != 0 {
+		t.Fatal("typing kept the confirmation")
+	}
+}
+
+func TestCodeFenceBackspaceEditsLabelAndBodyNormally(t *testing.T) {
+	p := openCode(t, "tea")
+	slot := doc.SlotRef{Node: p.e.Snapshot().Root().Slot(0).Child(0).ID()}
+	p.do(vocab.Place{Stop: doc.Caret{Pos: doc.At(slot, 0), Stop: -1}}) // End of "go".
+	p.do(backspace)
+	if info := profile.CodeInfo(p.e.Snapshot().Root().Slot(0).Child(0)); info != "g" {
+		t.Fatalf("language after Backspace = %q, want g", info)
+	}
+	end := doc.CaretAt(doc.At(slot, len("tea")))
+	p.do(vocab.Place{Stop: doc.Caret{Pos: end.Pos, Stop: 1}}) // Before the first closing backtick.
+	p.do(backspace)
+	if p.head() != end || p.armed() != 0 {
+		t.Fatal("Backspace before the closing backticks should move to the end of the code")
+	}
+	p.do(backspace)
+	p.want("page(code(te))")
+}
+
+func TestBackspaceOnAnEmptyCodeFence(t *testing.T) {
+	p := open(t)
+	p.typeText("```")
+	p.do(vocab.Break{})
+	slot := doc.SlotRef{Node: p.e.Snapshot().Root().Slot(0).Child(0).ID()}
+	p.do(vocab.Place{Stop: doc.Caret{Pos: doc.At(slot, 0), Stop: -1}})
+	p.do(backspace)
+	p.want("page(code())")
+	p.do(backspace)
+	p.want("page(paragraph())")
+}
+
 func (p *page) selectedRange() (doc.Pos, doc.Pos) {
 	p.t.Helper()
 	v, _ := p.e.View(1)

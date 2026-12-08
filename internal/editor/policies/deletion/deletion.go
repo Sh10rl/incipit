@@ -23,6 +23,9 @@ func heldOf(extent []vocab.Edge) held { return held{extent[0], extent[len(extent
 var Policy = policy.Define(ID, func(p *policy.P) {
 	p.Annotation(policy.Armed, nil)
 	p.Decorate(policy.Armed, vocab.GroupArmed)
+	targets := policy.Role(vocab.RoleBackspaceTarget)
+	policy.On(p, "backspace-in-notation", policy.Deleting(vocab.ByGrapheme, vocab.Backward),
+		policy.Or(targets.Inside(), targets.Behind()), backspaceInNotation)
 	wholes := policy.Role(vocab.RoleStructure)
 	// A whole's inner edges are left, never deleted across, when it is a
 	// scope one leaves: deleting out of it is deleting toward it.
@@ -33,6 +36,13 @@ var Policy = policy.Define(ID, func(p *policy.P) {
 	// whole is selected as a node, which shows itself whole, and core
 	// deletes it at once.
 }, policy.Label("policies.deletion"), policy.Description("policies.deletion.description"))
+
+func backspaceInNotation(c *policy.Ctx, _ vocab.Delete, at policy.At[vocab.BackspaceTarget]) policy.Result {
+	if s := at.Data.BackspaceAt(c.Head()); s != nil {
+		return hold(c, s.Extent(), s.Remove())
+	}
+	return policy.Pass
+}
 
 func toward(c *policy.Ctx, _ vocab.Delete, at policy.At[vocab.Structure]) policy.Result {
 	return hold(c, at.Data.Extent(), at.Data.Remove())

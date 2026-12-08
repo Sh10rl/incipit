@@ -44,6 +44,8 @@ var Manifest = policy.Manifest{
 		statistics.Policy, outlinepolicy.Policy},
 	Profile: profile.Profile,
 	Resolve: []policy.Order{
+		// Confirm removal of a fence before notation steps the code block down.
+		policy.Over(deletion.Policy, notation.Policy, vocab.RoleBackspaceTarget),
 		// Return in a code block's closing fence leaves the block before
 		// the code's indents its new line.
 		policy.Over(notation.Policy, code.Policy, vocab.IntentBreak),

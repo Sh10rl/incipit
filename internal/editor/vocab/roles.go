@@ -114,6 +114,12 @@ type Structure interface {
 	Remove() Edit
 }
 
+// BackspaceTarget identifies a whole removed by backspacing within its
+// notation. Editable text in the same notation has no structural target.
+type BackspaceTarget interface {
+	BackspaceAt(doc.Caret) Structure
+}
+
 // Spanned is an object whose text is laid out in a shape of its own, such
 // as a table's grid: a range between two of its text slots selects in that
 // shape, as a cell range does, and what such a selection copies keeps it.
@@ -137,7 +143,7 @@ func (r Role[T]) RoleID() RoleID { return r.ID }
 func (r Role[T]) String() string { return r.ID.String() }
 func (r RoleID) RoleID() RoleID  { return r }
 
-var roles [9]struct {
+var roles [10]struct {
 	name string
 	typ  reflect.Type
 }
@@ -154,14 +160,15 @@ func (r RoleID) Type() reflect.Type { return roles[r].typ }
 
 // The roles.
 var (
-	RolePair      = newRole[Pair](1, "Pair")
-	RoleLeveled   = newRole[Leveled](2, "Leveled")
-	RoleLeavable  = newRole[Leavable](3, "Leavable")
-	RoleStructure = newRole[Structure](4, "Structure")
-	RoleContinued = newRole[Continued](5, "Continued")
-	RoleCloser    = newRole[Closer](6, "Closer")
-	RoleSyntax    = newRole[Syntax](7, "Syntax")
-	RoleSpanned   = newRole[Spanned](8, "Spanned")
+	RolePair            = newRole[Pair](1, "Pair")
+	RoleLeveled         = newRole[Leveled](2, "Leveled")
+	RoleLeavable        = newRole[Leavable](3, "Leavable")
+	RoleStructure       = newRole[Structure](4, "Structure")
+	RoleContinued       = newRole[Continued](5, "Continued")
+	RoleCloser          = newRole[Closer](6, "Closer")
+	RoleSyntax          = newRole[Syntax](7, "Syntax")
+	RoleSpanned         = newRole[Spanned](8, "Spanned")
+	RoleBackspaceTarget = newRole[BackspaceTarget](9, "BackspaceTarget")
 )
 
 // Profile is the document profile a program edits: its schema, the roles

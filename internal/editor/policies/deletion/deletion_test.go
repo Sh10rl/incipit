@@ -32,8 +32,11 @@ func open(t *testing.T) *page {
 	prog, err := policy.Compile(policy.Manifest{Profile: profile.Profile,
 		Enabled: []*policy.Policy{core.Policy, notation.Policy, pairs.Policy, markdown.Policy, formulas.Policy,
 			lists.Policy, navigation.Policy, scopes.Policy, Policy, history.Policy, guides.Policy},
-		Resolve: []policy.Order{policy.Over(formulas.Policy, navigation.Policy, vocab.RoleCloser)},
-		Strict:  true,
+		Resolve: []policy.Order{
+			policy.Over(formulas.Policy, navigation.Policy, vocab.RoleCloser),
+			policy.Over(Policy, notation.Policy, vocab.RoleBackspaceTarget),
+		},
+		Strict: true,
 	}, nil)
 	if err != nil {
 		t.Fatal(err)
