@@ -13,9 +13,12 @@ import (
 // drawn while it is held is only a renderer preview.
 type gesture struct {
 	el *Element
-	// hit is what the pointer is on, as the place a click sends.
-	hit       vocab.Place
-	anchor    doc.Caret
+	// place is the intent behind the last valid preview, kept for release.
+	place  vocab.Place
+	anchor doc.Caret
+	// wordEnd is set on a double-click press that selected text. Together
+	// with anchor it keeps the entire word, even when the drag reverses.
+	wordEnd   doc.Caret
 	clicks    int
 	extend    bool
 	moved     bool
@@ -65,14 +68,36 @@ func (g *gesture) syncPage() {
 	g.dirty = true
 }
 
-func (g *gesture) intent() vocab.Place {
-	in := g.hit
+func (g *gesture) preview(in vocab.Place) {
+	ed := g.el.Editor
 	in.Clicks = g.clicks
 	if g.moved || g.extend {
-		in.Extend = true
-		in.Anchor = &g.anchor
+		anchor := &g.anchor
+		if g.wordEnd.Node != 0 && in.Node == 0 && in.Cells == nil {
+			// Ask the same click policy for the unit under the pointer:
+			// whitespace and a code fence have their own selection rules.
+			unit, err := ed.Engine.Preview(ed.View, vocab.Input{Intent: in, At: g.at})
+			if err != nil {
+				return
+			}
+			if unit.Selection.Kind == doc.SelectText {
+				snap := ed.Engine.Snapshot()
+				from, to := unit.Selection.Ordered(snap)
+				if doc.Compare(snap, from, g.anchor) < 0 {
+					anchor, in.Stop = &g.wordEnd, from
+				} else if doc.Compare(snap, to, g.wordEnd) > 0 {
+					in.Stop = to
+				} else {
+					in.Stop = g.wordEnd
+				}
+			}
+		}
+		in.Extend, in.Anchor = true, anchor
 	}
-	return in
+	out, err := ed.Engine.Preview(ed.View, vocab.Input{Intent: in, At: g.at})
+	if err == nil {
+		g.place, g.selection, g.valid = in, out.Selection, true
+	}
 }
 
 // beginGesture records a press and computes its first preview.
@@ -87,8 +112,8 @@ func (el *Element) beginGesture(x, y float32, clicks int, extend bool, at time.T
 	}
 	stop := hit.Stop
 	g := &gesture{
-		el: el, hit: hit, clicks: max(clicks, 1),
-		extend: extend, x: x, y: y, ex: x + el.column, ey: y + el.Top - el.offset(), at: at, dirty: true,
+		el: el, clicks: max(clicks, 1),
+		extend: extend, x: x, y: y, ex: x + el.column, ey: y + el.Top - el.offset(), at: at,
 	}
 	if extend {
 		if sel := el.Editor.Selection(); sel.Kind == doc.SelectText {
@@ -100,9 +125,11 @@ func (el *Element) beginGesture(x, y float32, clicks int, extend bool, at time.T
 		g.anchor = stop
 	}
 	el.drag = g
-	el.previewGesture(pl)
+	g.preview(hit)
 	if !g.valid {
 		el.drag = nil
+	} else if !extend && g.place.Click() == vocab.DoubleClick && g.selection.Kind == doc.SelectText && !g.selection.IsCollapsed() {
+		g.anchor, g.wordEnd = g.selection.Ordered(el.Editor.Engine.Snapshot())
 	}
 	return g.valid
 }
@@ -194,16 +221,9 @@ func (el *Element) previewGesture(pl *pageLayout) {
 		return
 	}
 	g.dirty = false
-	hit, ok := pl.hit(g.x, g.y)
-	if !ok {
-		return
+	if hit, ok := pl.hit(g.x, g.y); ok {
+		g.preview(hit)
 	}
-	g.hit = hit
-	out, err := el.Editor.Engine.Preview(el.Editor.View, vocab.Input{Intent: g.intent(), At: g.at})
-	if err != nil {
-		return
-	}
-	g.selection, g.valid = out.Selection, true
 }
 
 // finish publishes one Place intent, or drops it when the system canceled
@@ -221,7 +241,7 @@ func (g *gesture) finish(canceled bool, at time.Time) {
 		el.previewGesture(el.Editor.layout)
 		el.drag = nil
 	}
-	el.Editor.Glance(vocab.Input{Intent: g.intent(), At: at})
+	el.Editor.Glance(vocab.Input{Intent: g.place, At: at})
 	if g.moved {
 		el.revealSelectionAcross(el.Editor.layout, el.frameTime())
 	}

@@ -1,6 +1,7 @@
 package page
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -147,6 +148,63 @@ func TestAPointerDoubleClickStillSelectsAWord(t *testing.T) {
 	from, to := h.el.Editor.Selection().Ordered(h.el.Editor.Engine.Snapshot())
 	if from.Pos.Offset != 6 || to.Pos.Offset != 11 {
 		t.Fatalf("double click selected %d..%d, want world", from.Pos.Offset, to.Pos.Offset)
+	}
+}
+
+func TestDoubleClickDragSelectsWholeWords(t *testing.T) {
+	const text = "Bread and butter"
+	type step struct {
+		word, selected string
+		backward       bool
+	}
+	left := []step{{"butter", "butter", false}, {"and", "and butter", true}, {"Bread", text, true}}
+	for _, tc := range []struct {
+		name, prefix string
+		path         []step
+	}{
+		{"paragraph", "", left},
+		{"heading", "### ", left},
+		{"reverse across anchor", "", []step{
+			{"and", "and", false}, {"butter", "and butter", false},
+			{"and", "and", false}, {"Bread", "Bread and", true}, {"butter", "and butter", false},
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			el := newElement(t)
+			typeText(el, tc.prefix+text)
+			tt := ui.NewTester(el.View, 900, 360)
+			block := el.Editor.Engine.Snapshot().Root().Slot(0).Child(0)
+			body := block.Text()
+			var x, y float32
+			for i, s := range tc.path {
+				start := strings.Index(body, s.word)
+				if start < 0 {
+					t.Fatalf("word %q missing from %q", s.word, body)
+				}
+				x0, row := pointAt(t, el, start)
+				x1, _ := pointAt(t, el, start+len(s.word))
+				x, y = (x0+x1)/2, row
+				if i == 0 {
+					tt.ClickAt(x, y)
+					tt.Press(x, y) // Hold the second click.
+				} else {
+					tt.Move(x, y)
+				}
+				sel := el.shownSelection()
+				if sel.Anchor.Node != block.ID() || sel.Head.Node != block.ID() {
+					t.Fatalf("over %q: selection left the text block: %+v", s.word, sel)
+				}
+				a, h := sel.Anchor.Offset, sel.Head.Offset
+				if got := body[min(a, h):max(a, h)]; got != s.selected || (a > h) != s.backward {
+					t.Fatalf("over %q: selected %q (%d→%d), want %q (backward=%t)", s.word, got, a, h, s.selected, s.backward)
+				}
+			}
+			preview := el.shownSelection()
+			tt.Release(x, y)
+			if committed := el.Editor.Selection(); committed != preview {
+				t.Fatalf("release committed %+v, preview was %+v", committed, preview)
+			}
+		})
 	}
 }
 
