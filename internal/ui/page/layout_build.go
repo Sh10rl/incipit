@@ -402,7 +402,7 @@ func (lc *layoutCache) layStack(u *unitLayout, p *present.Presentation, comp *po
 		if unwrapped {
 			sl.w = w
 			for _, l := range sl.layout.Lines() {
-				u.across = max(u.across, l.Rect.X+l.Rect.W-w)
+				u.across = max(u.across, l.Rect.X+l.Rect.W+caretStrokeWidth-w)
 			}
 		}
 		if formulaNode != nil {

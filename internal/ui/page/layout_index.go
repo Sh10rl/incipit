@@ -305,11 +305,6 @@ func (pc place) caretMetrics(shiftX float32) caretMetric {
 	x, y := pc.unit.origin(pc.surface)
 	r.X += x + shiftX
 	r.Y += y
-	if v := pc.unit.view; v.W > 0 {
-		// Past what its unit shows, a place stands at the edge it lies
-		// past.
-		r.X = min(max(r.X, pc.unit.x+v.X), pc.unit.x+v.X+v.W-r.W)
-	}
 	cm := caretMetric{rect: r, kind: spotText, fontSize: pc.surface.fontSize}
 	if l, ok := lineAt(pc.surface, cr); ok {
 		cm.baseline = y + l.Baseline

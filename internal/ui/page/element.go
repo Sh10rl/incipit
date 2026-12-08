@@ -137,6 +137,13 @@ type Element struct {
 	// coordinates. It, the scroll's glide and the caret's breathing move
 	// in paint, on frames that paint again without building the view.
 	caret motion.Rect
+	// The last code surface offset distinguishes a hand scroll from a
+	// keyboard reveal, which has its own caret animation.
+	caretAcross struct {
+		unit      doc.ID
+		offset    float32
+		revealing bool
+	}
 	// selection glides the selection's rows with the caret, in page
 	// coordinates.
 	selection motion.Selection
@@ -468,9 +475,10 @@ func (el *Element) frameTime() time.Time {
 // caret's line.
 const manualHold = 650 * time.Millisecond
 
-// offset is where the page is drawn from: its scroll, less its pull past
-// an edge.
+// stepCaret advances the caret in page coordinates for this frame.
 func (el *Element) stepCaret(pl *pageLayout, now time.Time, animate bool) bool {
+	last := el.caretAcross
+	el.caretAcross.unit = 0
 	pc, ok := pl.lookup(el.shownSelection().Head)
 	if !ok {
 		el.caret.Hide()
@@ -481,7 +489,18 @@ func (el *Element) stepCaret(pl *pageLayout, now time.Time, animate bool) bool {
 		// as on a page just opened before any input.
 		el.Editor.active = now
 	}
-	cm := pc.caretMetrics(el.caretRevealShift(pc))
+	shift := el.caretRevealShift(pc)
+	if s := pc.surface; pc.unit.kind == nil && s != nil && s.inset > 0 {
+		offset := s.left - s.x
+		if last.unit == pc.unit.pres.Unit && last.offset != offset && !last.revealing && shift == 0 {
+			// The glyph has already moved with the scroll on this frame.
+			animate = false
+		}
+		el.caretAcross.unit = pc.unit.pres.Unit
+		el.caretAcross.offset = offset
+		el.caretAcross.revealing = shift != 0
+	}
+	cm := pc.caretMetrics(shift)
 	if pc.unit.kind != nil && pc.surface != nil {
 		if x, ok := pc.unit.kind.caretX(el, pc.unit, pc.surface); ok {
 			cm.rect.X = x
@@ -496,24 +515,26 @@ func (el *Element) stepCaret(pl *pageLayout, now time.Time, animate bool) bool {
 // optically centered on the baseline rather than dragged by taller descenders.
 const caretAscentShare = float32(0.78)
 
+const caretStrokeWidth = float32(2)
+
 // caretShape is the caret drawn in a text row: two DIPs wide, anchored to
 // the line's baseline and scaled to the surface's font size; a gap's bar
 // keeps its shape.
 func (el *Element) caretShape(cm caretMetric) ui.Rect {
 	row := cm.rect
-	if cm.kind != spotText || row.W > 2 {
+	if cm.kind != spotText || row.W > caretStrokeWidth {
 		return row
 	}
 	scale := cm.scale(el.Prose.FontSize)
 	height := el.Prose.CaretHeight() * scale
 	if cm.hasBaseline {
-		return ui.Rect{X: row.X, Y: cm.baseline - height*caretAscentShare, W: 2, H: height}
+		return ui.Rect{X: row.X, Y: cm.baseline - height*caretAscentShare, W: caretStrokeWidth, H: height}
 	}
 	h := row.H
 	if h <= 0 {
 		h = el.Prose.LineHeight() * scale
 	}
-	return ui.Rect{X: row.X, Y: row.Y + (h-height)/2 + el.Prose.CaretOffsetY()*scale, W: 2, H: height}
+	return ui.Rect{X: row.X, Y: row.Y + (h-height)/2 + el.Prose.CaretOffsetY()*scale, W: caretStrokeWidth, H: height}
 }
 
 // --- input ----------------------------------------------------------------

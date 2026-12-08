@@ -340,6 +340,159 @@ func scrolledCodePage(t *testing.T, fence, text string) (*Element, *ui.Tester, f
 	return el, tt, code
 }
 
+func TestCodeCaretTracksManualHorizontalScroll(t *testing.T) {
+	text := strings.Repeat("abcdefghij", 24) + strings.Repeat("\ncount 1, seconds 10", 4)
+	off := len(text) - len("seconds 10")
+	for _, tc := range []struct {
+		name           string
+		wheel, reduced bool
+	}{
+		{"touchpad", false, false}, {"wheel", true, false},
+		{"touchpad-reduced", false, true}, {"wheel-reduced", true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			el, tt, _ := scrolledCodePage(t, "```", text)
+			tt.SetPreferences(ui.Preferences{ReduceMotion: tc.reduced})
+			x, y := pointAt(t, el, off)
+			tt.Move(x, y)
+			tt.ClickAt(x, y)
+			tt.Advance(time.Second)
+			scroll := tt.Scroll
+			if tc.wheel {
+				scroll = tt.Wheel
+			}
+			scroll(x, y, 24, 0)
+			for range 4 {
+				glyph, _ := pointAt(t, el, off)
+				r, ok := el.caretPaintRect(el.viewport)
+				if !ok || abs32(r.X-glyph) > 0.01 {
+					t.Fatalf("caret at %v (visible %v), glyph at x=%v", r, ok, glyph)
+				}
+				tt.Advance(time.Second / 60)
+			}
+			if glyph, _ := pointAt(t, el, off); glyph >= x {
+				t.Fatal("horizontal scroll did not move the text")
+			}
+			if sel := el.Editor.Selection(); !sel.IsCollapsed() || sel.Head.Offset != off {
+				t.Fatalf("scroll moved insertion point: %+v, want offset %d", sel, off)
+			}
+		})
+	}
+}
+
+func TestCodeCaretClipsAtHorizontalEdges(t *testing.T) {
+	for _, mode := range []string{"breathing", "solid"} {
+		t.Run(mode, func(t *testing.T) {
+			line := strings.Repeat("m ", 180)
+			el, tt, code := scrolledCodePage(t, "```", line)
+			tt.SetPreferences(ui.Preferences{ReduceMotion: mode == "solid"})
+			// Give the caret a color distinct from any glyph on the row.
+			el.Theme.Accent.Foreground = ui.Color{G: 255, A: 255}
+			pos := el.Editor.Selection().Head.Pos
+			pos.Offset = len(line) / 2
+			el.Editor.Do(vocab.Place{Stop: doc.CaretAt(pos)}, tt.Now())
+			tt.Frame()
+			tt.Advance(time.Second)
+			el.Editor.active = tt.Now()
+
+			u := code()
+			left := el.column + u.x + u.view.X
+			right := left + u.view.W
+			mid := (left + right) / 2
+			_, y := pointAt(t, el, pos.Offset)
+			tt.Move(mid, y)
+			check := func(target, wantX, wantW float32) {
+				t.Helper()
+				x, _ := pointAt(t, el, pos.Offset)
+				tt.Scroll(mid, y, x-target, 0)
+				r, ok := el.caretPaintRect(el.viewport)
+				if ok != (wantW > 0) || ok && (abs32(r.X-wantX) > 0.01 || abs32(r.W-wantW) > 0.01) {
+					t.Fatalf("glyph at %v: caret %v (visible %v), want x=%v width=%v", target, r, ok, wantX, wantW)
+				}
+				img := tt.Image()
+				cr := el.fromPage(el.caret.Value())
+				found := false
+				for col := int(left) - 12; col <= int(right)+12; col++ {
+					c := img.RGBAAt(col, int(cr.Y+cr.H/2))
+					if int(c.G)-int(c.R) > 80 && int(c.G)-int(c.B) > 80 {
+						if !ok || float32(col+1) < wantX || float32(col) > wantX+wantW {
+							t.Fatalf("glyph at %v: stray caret pixel at x=%d", target, col)
+						}
+						found = true
+					}
+				}
+				if ok && !found {
+					t.Fatalf("no caret pixels at %v", r)
+				}
+			}
+			check(left-1, left, 1)
+			check(left-8, 0, 0)
+			shoot(t, tt, "code-caret-scrolled-out-"+mode)
+			check(mid, mid, 2)
+			shoot(t, tt, "code-caret-scrolled-back-"+mode)
+			check(right-1, right-1, 1)
+			check(right+8, 0, 0)
+			check(mid, mid, 2)
+		})
+	}
+}
+
+func TestCodeCaretRemainsVisibleAtLongestLineEnd(t *testing.T) {
+	line := strings.Repeat("abcdefghij", 24)
+	el, tt, code := scrolledCodePage(t, "```", line)
+	tt.Key(0, ui.KeyHome)
+	tt.Advance(time.Second)
+	for _, key := range []ui.Key{ui.KeyEnd, ui.KeyHome} {
+		tt.Key(0, key)
+		tt.Advance(time.Second)
+		u := code()
+		off := 0
+		if key == ui.KeyEnd {
+			off = len(line)
+		}
+		x, _ := pointAt(t, el, off)
+		r, ok := el.caretPaintRect(el.viewport)
+		left := el.column + u.x + u.view.X
+		if !ok || abs32(r.X-x) > 0.01 || abs32(r.W-2) > 0.01 || r.X < left-0.01 || r.X+r.W > left+u.view.W+0.01 {
+			t.Fatalf("%v: caret %v (visible %v), glyph at %v in [%v, %v]", key, r, ok, x, left, left+u.view.W)
+		}
+	}
+}
+
+func TestScrolledCodeClickAndInputAtGlyph(t *testing.T) {
+	for _, stem := range []string{"word", "中文😀"} {
+		t.Run(stem, func(t *testing.T) {
+			prefix := strings.Repeat("ab ", 65) + stem
+			const tail = "suffix"
+			el, tt, code := scrolledCodePage(t, "```", prefix+tail)
+			u := code()
+			if s := u.surfaces[0]; s.x >= s.left {
+				t.Fatal("expected a horizontally scrolled code line")
+			}
+			x, y := pointAt(t, el, len(prefix))
+			tt.ClickAt(x, y)
+			before, _, ok := strings.Cut(u.surfaces[0].text, tail)
+			if !ok {
+				t.Fatal("suffix missing from text input surface")
+			}
+			i := utf16Len(before)
+			rg := ui.TextInputRange{Start: i, End: i}
+			if got := el.client.Selection().Range; got != rg {
+				t.Fatalf("click selected UTF-16 range %v, want %v", got, rg)
+			}
+			r, actual, ok := el.client.BoundsForRange(rg)
+			if !ok || actual != rg || abs32(r.X-x) > 0.01 || abs32(r.Y+r.H/2-y) > 0.01 {
+				t.Fatalf("input bounds %v for %v (ok %v), expected glyph at (%v, %v)", r, actual, ok, x, y)
+			}
+			tt.Type("Q")
+			n, _ := el.Editor.Engine.Snapshot().Node(u.pres.Unit)
+			if got := n.Text(); got != prefix+"Q"+tail {
+				t.Fatalf("typing at byte offset %d left %q", len(prefix), got)
+			}
+		})
+	}
+}
+
 func TestCaretDoesNotOvershootHorizontalReveals(t *testing.T) {
 	line := strings.Repeat("abcdefghij", 15)
 	el, tt, code := scrolledCodePage(t, "```", line+line+"\nshort line\n"+line)

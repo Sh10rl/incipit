@@ -235,11 +235,30 @@ func (el *Element) paintCaretInView(p *ui.Painter, r ui.Rect, focused bool) {
 	}
 	sel := el.shownSelection()
 	if focused && sel.Kind == doc.SelectText && el.caret.Shown() {
-		cr := el.caret.Value()
-		cr.X += r.X + el.column
-		cr.Y += r.Y + el.Top - el.offset()
-		el.paintCaret(p, r, cr, sel.IsCollapsed(), now, animate)
+		if cr, ok := el.caretPaintRect(r); ok {
+			el.paintCaret(p, cr, sel.IsCollapsed(), now, animate)
+		}
 	}
+}
+
+// caretPaintRect clips the animated caret in the same page coordinates as the
+// text, then maps its visible part into the painter's viewport.
+func (el *Element) caretPaintRect(view ui.Rect) (ui.Rect, bool) {
+	cr := el.caret.Value()
+	pc, _ := el.Editor.layout.lookup(el.shownSelection().Head)
+	if pc.surface != nil && pc.surface.shown {
+		var visible bool
+		if cr, visible = clipRectX(pc.unit, cr); !visible {
+			return ui.Rect{}, false
+		}
+	}
+	cr = el.fromPage(cr)
+	x, y := max(cr.X, 0), max(cr.Y, 0)
+	w, h := min(cr.X+cr.W, view.W)-x, min(cr.Y+cr.H, view.H)-y
+	if w <= 0 || h <= 0 {
+		return ui.Rect{}, false
+	}
+	return ui.Rect{X: view.X + x, Y: view.Y + y, W: w, H: h}, true
 }
 
 type shownUnit struct {
@@ -397,9 +416,9 @@ func (el *Element) paintPanel(p *ui.Painter, s *surfaceLayout, ux, uy float32) {
 // comes from, how it looks, and which of its likes there it is. Its range
 // is not part of it, so a run that grows as it is typed keeps its fade.
 
-func (el *Element) paintCaret(p *ui.Painter, view, caret ui.Rect, collapsed bool, now time.Time, animate bool) {
+func (el *Element) paintCaret(p *ui.Painter, caret ui.Rect, collapsed bool, now time.Time, animate bool) {
 	breathes := animate && collapsed && el.textGesture() == nil && el.Editor.deco.Composition == nil
-	if breathes && !el.still && caret.Y+caret.H > view.Y && caret.Y < view.Y+view.H {
+	if breathes && !el.still {
 		p.OverlayFill(caret, el.Theme.Accent.Foreground, 1, ui.Pulse{
 			Start:    el.Editor.active,
 			Delay:    motion.CaretSolid,
@@ -417,7 +436,7 @@ func (el *Element) paintCaret(p *ui.Painter, view, caret ui.Rect, collapsed bool
 	if alpha > 0 {
 		p.Fill(caret, el.Theme.Accent.Foreground.Alpha(alpha), 1)
 	}
-	if !breathes || caret.Y+caret.H <= view.Y || caret.Y >= view.Y+view.H {
+	if !breathes {
 		return
 	}
 	if wake, ok := motion.CaretWake(el.Editor.active, now); ok {
