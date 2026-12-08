@@ -315,9 +315,13 @@ func analyzeBlocks(cfg blockConfig, mk *policy.FactKind[marker], fk *policy.Fact
 				e.Fact(mk.Span(0, n+1, marker{Kind: markOrdered, Level: start, Char: t[n]}))
 			}
 		}
+		if cfg.Code {
+			if info, ok := codeFenceInfo(t); ok {
+				e.Fact(fk.Span(0, len(t), fence{Kind: fenceCode, Info: info}))
+				return
+			}
+		}
 		switch {
-		case cfg.Code && strings.HasPrefix(t, string(profile.FenceSpelling)) && !strings.Contains(t[3:], "`"):
-			e.Fact(fk.Span(0, len(t), fence{Kind: fenceCode, Info: strings.TrimSpace(t[3:])}))
 		case cfg.Math && t == string(profile.MathSpelling):
 			e.Fact(fk.Span(0, len(t), fence{Kind: fenceMath}))
 		case cfg.Rules && len(t) >= 3 && ruleLineOf(t):
@@ -329,6 +333,22 @@ func analyzeBlocks(cfg blockConfig, mk *policy.FactKind[marker], fk *policy.Fact
 			e.Fact(sk.Span(0, len(t), rule{}))
 		}
 	}
+}
+
+// Three middle dots are a typing shortcut for the backtick fence. The
+// spelling is consumed on Enter; the code block keeps only its info string.
+func codeFenceInfo(t string) (string, bool) {
+	info, ok := strings.CutPrefix(t, string(profile.FenceSpelling))
+	if !ok {
+		info, ok = strings.CutPrefix(t, "···")
+		if !ok || strings.HasPrefix(info, "·") {
+			return "", false
+		}
+	}
+	if strings.Contains(info, "`") {
+		return "", false
+	}
+	return strings.TrimSpace(info), true
 }
 
 // ruleLineOf reports a line of one rule character.

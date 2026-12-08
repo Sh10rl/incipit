@@ -6681,7 +6681,7 @@ func (msgs Messages) SettingsMarkdownQuotesDescription() string {
 	return Catalog.Format(msgs.locale, "settingsMarkdownQuotesDescription", nil)
 }
 
-// SettingsMarkdownCodeDescription says "`code` marks code; ``` and Enter opens a code block."
+// SettingsMarkdownCodeDescription says "`code` marks inline code. To create a code block, type ``` or ··· at the start of a paragraph and press Enter."
 // in the language the app shows.
 //
 // What an editor setting does, under its name in Settings.
@@ -6689,7 +6689,7 @@ func SettingsMarkdownCodeDescription() string {
 	return In(i18n.Locale()).SettingsMarkdownCodeDescription()
 }
 
-// SettingsMarkdownCodeDescription says "`code` marks code; ``` and Enter opens a code block."
+// SettingsMarkdownCodeDescription says "`code` marks inline code. To create a code block, type ``` or ··· at the start of a paragraph and press Enter."
 // in the language of msgs.
 //
 // What an editor setting does, under its name in Settings.

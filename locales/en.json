@@ -1850,7 +1850,7 @@
   "@settingsMarkdownQuotesDescription": {
     "description": "What an editor setting does, under its name in Settings."
   },
-  "settingsMarkdownCodeDescription": "`code` marks code; ``` and Enter opens a code block.",
+  "settingsMarkdownCodeDescription": "`code` marks inline code. To create a code block, type ``` or ··· at the start of a paragraph and press Enter.",
   "@settingsMarkdownCodeDescription": {
     "description": "What an editor setting does, under its name in Settings."
   },

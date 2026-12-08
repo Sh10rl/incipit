@@ -473,7 +473,7 @@
   "settingsMarkdownHeadingsDescription": "行頭で # を入力すると見出しになります（# の数が見出しレベル）。",
   "settingsMarkdownListsDescription": "行頭で - または 1. を入力するとリストを始めます。",
   "settingsMarkdownQuotesDescription": "行頭で > を入力すると引用ブロックを始めます。",
-  "settingsMarkdownCodeDescription": "`コード` でインラインコードになり、``` に続けて Enter を押すとコードブロックを開きます。",
+  "settingsMarkdownCodeDescription": "`コード` でインラインコードになります。段落の先頭に ``` または ··· を入力して Enter を押すと、コードブロックを作成できます。",
   "settingsMarkdownMathDescription": "$$ に続けて Enter を押すと数式ブロックを開きます。",
   "settingsMarkdownStrikeDescription": "~~文字~~ に取り消し線を引きます。",
   "settingsMarkdownRulesDescription": "--- に続けて Enter を押すと水平線を引きます。",

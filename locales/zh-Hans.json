@@ -473,7 +473,7 @@
   "settingsMarkdownHeadingsDescription": "行首输入 # 可创建标题，# 的数量代表标题级别。",
   "settingsMarkdownListsDescription": "行首输入 - 或 1. 可开始列表。",
   "settingsMarkdownQuotesDescription": "行首输入 > 可开始引用块。",
-  "settingsMarkdownCodeDescription": "用 `代码` 标记行内代码；输入 ``` 并按回车可创建代码块。",
+  "settingsMarkdownCodeDescription": "用 `代码` 标记行内代码。在段首输入 ``` 或 ···，再按回车创建代码块。",
   "settingsMarkdownMathDescription": "输入 $$ 并按回车可创建数学公式块。",
   "settingsMarkdownStrikeDescription": "输入 ~~文字~~ 可添加删除线。",
   "settingsMarkdownRulesDescription": "输入 --- 并按回车可绘制分隔线。",

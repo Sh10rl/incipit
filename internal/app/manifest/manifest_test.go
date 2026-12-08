@@ -144,16 +144,45 @@ func TestBlockPrefixesTypedBeforeText(t *testing.T) {
 }
 
 func TestFencesOnEnter(t *testing.T) {
+	for _, tc := range []struct{ opener, info string }{
+		{"```go", "go"}, {"···", ""}, {"···go", "go"},
+	} {
+		p := open(t)
+		p.typeText(tc.opener)
+		p.do(vocab.Break{})
+		p.typeText("x")
+		p.want("page(code(x))")
+		if got := profile.CodeInfo(p.e.Snapshot().Root().Slot(0).Child(0)); got != tc.info {
+			t.Fatalf("fence %q: info = %q, want %q", tc.opener, got, tc.info)
+		}
+	}
 	p := open(t)
-	p.typeText("```go")
-	p.do(vocab.Break{})
-	p.typeText("x")
-	p.want("page(code(x))")
-	p = open(t)
 	p.typeText("---")
 	p.do(vocab.Break{})
 	p.typeText("y")
 	p.want("page(divider() paragraph(y))")
+}
+
+func TestMiddleDotsStayLiteralOutsideACodeFence(t *testing.T) {
+	for _, text := range []string{"·", "··", "····", "甲···乙"} {
+		p := open(t)
+		p.typeText(text)
+		p.do(vocab.Break{})
+		p.want("page(paragraph(" + text + ") paragraph())")
+	}
+	p := openWith(t, policy.Values{"markdown.code": false})
+	p.typeText("···go")
+	p.do(vocab.Break{})
+	p.want("page(paragraph(···go) paragraph())")
+}
+
+func TestUndoRestoresMiddleDotFenceAfterIMECommit(t *testing.T) {
+	p := open(t)
+	p.do(vocab.Type{Text: "···go"})
+	p.do(vocab.Break{})
+	p.want("page(code())")
+	p.do(vocab.Undo{})
+	p.want("page(paragraph(···go))")
 }
 
 // Enter on the empty last line of a code or math block leaves it; Shift+

@@ -473,7 +473,7 @@
   "settingsMarkdownHeadingsDescription": "在行首輸入 # 可建立標題，# 的數量代表階層。",
   "settingsMarkdownListsDescription": "在行首輸入 - 或 1. 可開始清單。",
   "settingsMarkdownQuotesDescription": "在行首輸入 > 可開始引用區塊。",
-  "settingsMarkdownCodeDescription": "用 `程式碼` 標記行內程式碼；輸入 ``` 並按 Enter 可開啟程式碼區塊。",
+  "settingsMarkdownCodeDescription": "用 `程式碼` 標記行內程式碼。在段落開頭輸入 ``` 或 ···，再按 Enter 建立程式碼區塊。",
   "settingsMarkdownMathDescription": "輸入 $$ 並按 Enter 可開啟數學區塊。",
   "settingsMarkdownStrikeDescription": "輸入 ~~文字~~ 可加上刪除線。",
   "settingsMarkdownRulesDescription": "輸入 --- 並按 Enter 可繪製分隔線。",
