@@ -139,13 +139,20 @@ func TestASheetFoundShowsTheLineItMatches(t *testing.T) {
 
 func TestAFoundSheetOpensWithItsMatchSelected(t *testing.T) {
 	app := openNotebookApp(t, t.TempDir())
-	typeIntoActivePage(t, app, "alpha beta budget gamma")
+	typeIntoActivePage(t, app, "alpha beta ")
+	for _, r := range "`budget`" {
+		app.pageElement().Editor.Do(vocab.Type{Text: string(r)}, time.Now())
+	}
+	typeIntoActivePage(t, app, " gamma")
 	name := sheetName(activeSession(t, app).page)
 	settleSearch(app)
 	app.OpenFound(name, "budget", false)
 	sel := app.pageElement().Editor.Selection()
 	if sel.Kind != doc.SelectText || sel.Anchor.Offset != 11 || sel.Head.Offset != 17 || sel.Anchor.Node != sel.Head.Node {
 		t.Fatalf("selection %+v", sel)
+	}
+	if sel.Anchor.Stop <= 0 || sel.Head.Stop >= 0 {
+		t.Fatalf("match includes an inline-code delimiter: %+v", sel)
 	}
 }
 

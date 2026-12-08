@@ -1,15 +1,60 @@
 package page
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/caelyreth/incipit/internal/editor/policies/find"
 	"github.com/caelyreth/incipit/internal/editor/present"
 	"github.com/caelyreth/incipit/internal/editor/vocab"
 	"github.com/caelyreth/incipit/internal/ui/theme"
 	"github.com/egoist/mygo/ui"
 )
+
+func TestFindLeavesMarkupOutsideMatches(t *testing.T) {
+	el := newElement(t)
+	typeText(el, "`fresh bread`: **Bread**")
+	for i, step := range []struct {
+		intent vocab.Intent
+		want   string
+	}{
+		{find.Seek{Query: "$sheet bre"}, "bread"},
+		{find.Step{Dir: vocab.Forward}, "Bread"},
+		{find.Seek{Query: "$sheet bread"}, "Bread"}, // Keep the current hit as the query grows.
+		{find.Step{Dir: vocab.Backward}, "bread"},
+		{find.Step{Dir: vocab.Backward}, "Bread"}, // Wrap around.
+	} {
+		el.Editor.Do(step.intent, time.Unix(1000+int64(i), 0))
+		pl := el.relayout()
+		selected, _ := el.client.TextForRange(el.client.Selection().Range)
+		var flash string
+		for _, paint := range el.Editor.deco.Paints {
+			if paint.Group == vocab.GroupFindFlash {
+				for _, cover := range paint.Covers {
+					for _, rg := range pl.coverRanges(pl.unitOf(cover.Unit), cover) {
+						part, _ := el.client.TextForRange(rg)
+						flash += part
+					}
+				}
+			}
+		}
+		if selected != step.want || flash != step.want {
+			t.Errorf("%+v selected %q and flashed %q, want %q", step.intent, selected, flash, step.want)
+		}
+	}
+	var underlined []string
+	for _, d := range el.Editor.layout.units[0].surfaces[0].decos {
+		if slices.Contains(d.groups, vocab.GroupFindMatch) {
+			text, _ := el.client.TextForRange(d.rg)
+			underlined = append(underlined, text)
+		}
+	}
+	if !slices.Equal(underlined, []string{"bread", "Bread"}) {
+		t.Errorf("underlined %q, want only the two matching words", underlined)
+	}
+}
 
 func TestFeedbackPulsePlayback(t *testing.T) {
 	started := time.Unix(100, 0)

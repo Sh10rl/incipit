@@ -99,6 +99,16 @@ func TextRange(anchor, head Caret) Selection {
 	return Selection{Kind: SelectText, Anchor: anchor, Head: head}
 }
 
+// ContentRange selects the bytes [from, to) of an inline slot, leaving any
+// projected markup at its edges outside. An empty range stays a single caret.
+func ContentRange(slot SlotRef, from, to int) Selection {
+	start, end := CaretAt(At(slot, from)), CaretAt(At(slot, to))
+	if from < to {
+		start.Stop, end.Stop = StopLast, StopFirst
+	}
+	return TextRange(start, end)
+}
+
 // Collapsed is a caret with nothing selected.
 func Collapsed(c Caret) Selection { return Selection{Kind: SelectText, Anchor: c, Head: c} }
 

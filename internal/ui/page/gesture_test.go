@@ -151,6 +151,37 @@ func TestAPointerDoubleClickStillSelectsAWord(t *testing.T) {
 	}
 }
 
+func TestDoubleClickLeavesMarkupOutsideTheWord(t *testing.T) {
+	el := newElement(t)
+	typeText(el, "`fresh bread`: **butter**")
+	tt := ui.NewTester(el.View, 900, 360)
+	body := el.Editor.Engine.Snapshot().Root().Slot(0).Child(0).Text()
+	for _, word := range []string{"bread", "fresh", "butter"} {
+		start := strings.Index(body, word)
+		if start < 0 {
+			t.Fatalf("word %q missing from %q", word, body)
+		}
+		x, y := pointAt(t, el, start+len(word)/2)
+		tt.ClickAt(x, y)
+		tt.ClickAt(x, y)
+		if selected, _ := el.client.TextForRange(el.client.Selection().Range); selected != word {
+			t.Errorf("double-click on %q selected %q", word, selected)
+		}
+	}
+}
+
+func TestDoubleClickOnAnEmptyHeadingKeepsACaret(t *testing.T) {
+	el := newElement(t)
+	typeText(el, "### ")
+	tt := ui.NewTester(el.View, 900, 360)
+	x, y := pointAt(t, el, 0)
+	tt.ClickAt(x+1, y)
+	tt.ClickAt(x+1, y)
+	if sel := el.Editor.Selection(); !sel.IsCollapsed() {
+		t.Fatalf("double-click on empty text selected the heading marker: %+v", sel)
+	}
+}
+
 func TestDoubleClickDragSelectsWholeWords(t *testing.T) {
 	const text = "Bread and butter"
 	type step struct {

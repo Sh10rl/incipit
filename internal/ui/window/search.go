@@ -649,8 +649,9 @@ func (a *AppState) OpenFound(name, text string, alongside bool) {
 		return
 	}
 	now := time.Now()
-	el.Editor.Do(vocab.Place{Stop: doc.CaretAt(doc.At(spot.Slot, spot.Span.From))}, now)
-	el.Editor.Do(vocab.Place{Stop: doc.CaretAt(doc.At(spot.Slot, spot.Span.To)), Extend: true}, now)
+	sel := doc.ContentRange(spot.Slot, spot.Span.From, spot.Span.To)
+	el.Editor.Do(vocab.Place{Stop: sel.Anchor}, now)
+	el.Editor.Do(vocab.Place{Stop: sel.Head, Extend: true}, now)
 }
 
 // searchEnv is what a query reads from the notebook now.

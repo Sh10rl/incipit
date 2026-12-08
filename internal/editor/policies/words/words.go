@@ -295,7 +295,7 @@ func selectWord(c *policy.Ctx, in vocab.Place, nearby bool) policy.Result {
 		return policy.Pass
 	}
 	from, to := segmentAt(content, stop.Pos.Offset, in.Over, nearby)
-	return policy.Reveal(doc.TextRange(doc.CaretAt(doc.At(stop.Pos.Ref(), from)), doc.CaretAt(doc.At(stop.Pos.Ref(), to))))
+	return policy.Reveal(doc.ContentRange(stop.Ref(), from, to))
 }
 
 // selectSentence selects the sentence a triple click hits, using the same

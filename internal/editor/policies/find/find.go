@@ -255,12 +255,16 @@ func step(c *policy.Ctx, in Step, _ policy.At[doc.SlotRef]) policy.Result {
 
 // goTo selects a match, shows it and flashes it.
 func goTo(c *policy.Ctx, res policy.Result, s Spot) policy.Result {
-	sel := doc.TextRange(doc.CaretAt(doc.At(s.Slot, s.From)), doc.CaretAt(doc.At(s.Slot, s.To)))
+	sel := doc.ContentRange(s.Slot, s.From, s.To)
+	// The flash is painted from its anchor without settling a selection.
+	// Give it the same concrete stops as the selected text.
+	stops := c.Stops()
+	sel.Anchor, sel.Head = stops.Normalize(sel.Anchor), stops.Normalize(sel.Head)
 	res.Selection = &sel
 	res.Effects = append(res.Effects, policy.Effect{Kind: policy.EffectReveal})
 	res.DropKinds = append(res.DropKinds, Flash)
 	res.Annotate = append(res.Annotate, policy.Annotate{
-		Kind: Flash, Anchor: policy.Between(doc.At(s.Slot, s.From), doc.At(s.Slot, s.To)),
+		Kind: Flash, Anchor: policy.Anchor{From: sel.Anchor, To: sel.Head},
 		Data: flash{}, Lifetime: policy.Until(c.Now().Add(FlashFor)),
 	})
 	return res
@@ -275,21 +279,24 @@ func (flash) DecorationMotion() vocab.Direction { return vocab.Forward }
 // DecorationDuration is how long the flash plays.
 func (flash) DecorationDuration() time.Duration { return FlashFor }
 
-// ends are where the selection starts and ends: a text selection's ends
-// in order, or where the head stands.
-func ends(c *policy.Ctx) (doc.Caret, doc.Caret) {
+// Search orders matches by document position. Stops on the same byte don't
+// make another match when stepping backward or refining the current query.
+func ends(c *policy.Ctx) (doc.Pos, doc.Pos) {
 	if sel := c.Selection(); sel.Kind == doc.SelectText {
-		return sel.Ordered(c.Doc())
+		from, to := sel.Ordered(c.Doc())
+		return from.Pos, to.Pos
 	}
-	return c.Head(), c.Head()
+	head := c.Head().Pos
+	return head, head
 }
 
-// next is the first match starting at or after c, round to the first; -1
+// next is the first match starting at or after pos, round to the first; -1
 // for none.
-func next(r doc.Reader, all []Spot, c doc.Caret) int {
+func next(r doc.Reader, all []Spot, pos doc.Pos) int {
 	if len(all) == 0 {
 		return -1
 	}
+	c := doc.CaretAt(pos)
 	for i, s := range all {
 		if doc.Compare(r, doc.CaretAt(doc.At(s.Slot, s.From)), c) >= 0 {
 			return i
@@ -298,12 +305,13 @@ func next(r doc.Reader, all []Spot, c doc.Caret) int {
 	return 0
 }
 
-// previous is the last match starting before c, round to the last; -1 for
+// previous is the last match starting before pos, round to the last; -1 for
 // none.
-func previous(r doc.Reader, all []Spot, c doc.Caret) int {
+func previous(r doc.Reader, all []Spot, pos doc.Pos) int {
 	if len(all) == 0 {
 		return -1
 	}
+	c := doc.CaretAt(pos)
 	for i := len(all) - 1; i >= 0; i-- {
 		if doc.Compare(r, doc.CaretAt(doc.At(all[i].Slot, all[i].From)), c) < 0 {
 			return i
