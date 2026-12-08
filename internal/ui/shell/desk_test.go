@@ -261,9 +261,45 @@ func TestTheStripPinsToAColumnItComesToRestNear(t *testing.T) {
 	}
 }
 
+func TestSheetsThatFitStayPutOnHorizontalScroll(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		width int
+		more  []Page
+	}{
+		{"one", 760, nil},
+		{"two", 1260, sheetPages("2")},
+		{"three", 2600, sheetPages("2", "3")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			state := openState()
+			for _, page := range tc.more {
+				openOnDesk(state, page, false)
+			}
+			state.Sheet = func(c *ui.Context, p Page, _ SheetFrame) { ui.Text(c, "Body "+p.ID) }
+			tester := ui.NewTester(state.View, tc.width, 850)
+			settle(tester)
+			before, ok := tester.Find("Body 1")
+			if !ok {
+				t.Fatal("first sheet is not visible")
+			}
+			for _, dx := range []float32{-400, 400} {
+				tester.Scroll(500, 400, dx, 0)
+				tester.Frame()
+				if after, ok := tester.Find("Body 1"); !ok || after.X != before.X {
+					t.Errorf("scroll %v: first sheet body moved from x=%v to %v (visible %v, MaxX=%v)", dx, before.X, after.X, ok, state.desk.strip.MaxX)
+				}
+				tester.Scroll(500, 400, 0, 0)
+				settle(tester)
+			}
+		})
+	}
+}
+
 // The strip stretches past its start, as the lists do, and comes back.
 func TestTheStripStretchesPastItsEnds(t *testing.T) {
 	state, _, tester := onDesk(t)
+	joining(state, tester, sheetPages("7", "8")...)
 	state.desk.strip.ScrollTo(0, 0, ui.Animation{Duration: 1})
 	settle(tester)
 	tester.Scroll(600, 400, -80, 0)

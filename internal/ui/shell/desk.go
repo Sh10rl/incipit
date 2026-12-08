@@ -24,9 +24,9 @@ import (
 // made opens out where it stands as its neighbours make room, one closed
 // folds away as they close up, a sheet coming in front is travelled to,
 // and the strip's own moves, to a column pressed in the overview or one
-// it comes to rest near, go the same way. A touchpad's swipe, Shift and
-// the wheel, or a drag on the strip moves along it freely, stretching
-// past its ends; where it comes to rest by itself near a column's start,
+// it comes to rest near, go the same way. When the strip is wider than the
+// desk, a touchpad swipe, Shift and the wheel, or a drag moves along it,
+// stretching past its ends. Where it comes to rest near a column's start,
 // the column pins to the desk's edge, as a magnet takes what comes near it
 // (magnet). The sheet in front is always brought into view. There is no
 // zoom: the strip is how the desk is gone through.
@@ -222,7 +222,7 @@ func (s *State) deskStrip(c *ui.Context, semantic theme.Theme, animate bool) {
 	// lists do; its input is counted, and the fingers followed, for the
 	// magnet.
 	strip.HandleInput(func(ev ui.InputEvent) bool {
-		if ev.Kind != ui.InputScroll {
+		if ev.Kind != ui.InputScroll || s.desk.strip.MaxX <= 0 {
 			return false
 		}
 		s.desk.inputs++
@@ -248,7 +248,11 @@ func (s *State) deskStrip(c *ui.Context, semantic theme.Theme, animate bool) {
 		flow := ui.Row(c).Key("desk-flow").FillHeight().AlignItems(ui.Stretch)
 		extent := components.Settled(flow, "extent", natural, components.MotionPanel, animate)
 		flow.MinWidth(max(viewport.W, extent))
-		s.desk.over.Apply(c, flow, animate)
+		if s.desk.strip.MaxX > 0 {
+			s.desk.over.Apply(c, flow, animate)
+		} else {
+			s.desk.over.Reset()
+		}
 		// The columns' places are counted from where the first stands.
 		origin := flow.LayoutBounds().X
 		s.pan(flow)
@@ -276,20 +280,22 @@ func (s *State) deskStrip(c *ui.Context, semantic theme.Theme, animate bool) {
 // between two columns the line between them, after the last the desk's
 // empty room on, which may grow.
 func (s *State) room(c *ui.Context, semantic theme.Theme, key string, at int, last bool) {
-	room := ui.Box(c).Key(key).Width(columnGap).Shrink(0).FillHeight().Label(locales.Desk())
+	room := ui.Box(c).Key(key).Shrink(0).FillHeight().Label(locales.Desk())
 	line := semantic.Border.Variant
 	switch {
 	case last:
 		// Its title line is the window's title bar, as the columns' heads
 		// are.
-		room.Grow(1).Children(func() {
+		// Take only spare room. A divider's width here would leave a
+		// horizontal scroll range even when every sheet fits.
+		room.Width(0).Grow(1).Clip().Children(func() {
 			if at > 0 {
 				ui.Box(c).Width(columnGap).FillHeight().Background(line)
 			}
 			ui.Box(c).Absolute().Top(0).Left(0).Right(0).Height(titleLine(c)).DragWindow()
 		})
 	default:
-		room.Background(line)
+		room.Width(columnGap).Background(line)
 	}
 }
 
